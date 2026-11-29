@@ -14,9 +14,12 @@ function small(n){
 function numberParts(value){
  const raw=String(value).trim();
  // Reject non-numeric IDs instead of calling the wrong customer.
- if(!/^(0|[1-9]\d{0,5})$/.test(raw))return null;
- const n=Number(raw),head=Math.floor(n/10000),tail=n%10000;
- return n===0?['0']:[...(head?[...small(head),'man']:[]),...small(tail)];
+ const m=/^([AFGT]?)([0-9]{1,6})$/.exec(raw);
+ if(!m)return null;
+ const digits=m[2],n=Number(digits),head=Math.floor(n/10000),tail=n%10000;
+ const zeros=digits.length-String(n).length;
+ // Preserve identity for zero-padded IDs; remaining value is read numerically.
+ return [...(m[1]?[m[1]]:[]),...Array(Math.max(0,zeros)).fill('0'),...(n===0?['0']:[...(head?[...small(head),'man']:[]),...small(tail)])];
 }
 function plan(value){
  const parts=numberParts(value);
@@ -33,7 +36,7 @@ function context(){
 async function preload(){
  if(!loading)loading=(async()=>{
   const c=context();
-  const [a,b]=await Promise.all([fetch(new URL('index.json?v=20261129',BASE)),fetch(new URL('sprite.mp3?v=20261129',BASE))]);
+  const [a,b]=await Promise.all([fetch(new URL('index.json?v=20261129b',BASE)),fetch(new URL('sprite.mp3?v=20261129b',BASE))]);
   if(!a.ok||!b.ok)throw Error('call voice assets unavailable');
   const map=await a.json();const audio=await c.decodeAudioData(await b.arrayBuffer());
   for(const [key,v] of Object.entries(map))if(!Array.isArray(v)||v.length!==2||!Number.isFinite(v[0])||!(v[1]>0)||v[0]<0||v[0]+v[1]>audio.duration+.05)throw Error('invalid voice segment '+key);
