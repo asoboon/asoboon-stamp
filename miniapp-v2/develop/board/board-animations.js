@@ -420,10 +420,19 @@ function pump(){
     },0);
   }
 }
+// Exact row identity first; order-only rekeys can be recovered only if the number is unique.
+function canSpeakCurrentCall(rows,key,number){
+  if(!key)return true;
+  const exact=rows.get(key);
+  if(exact&&exact.number===number)return exact.state==='calling';
+  const matches=[...rows.values()].filter(row=>row.number===number);
+  return matches.length===1&&matches[0].state==='calling';
+}
 async function playStatusAnimation({number,numbers,fromStatus,toStatus,element,frame,kind,stableMs,key}={}){
   const resolvedKind=kind||transitionKind(String(fromStatus||''),String(toStatus||''));
   if(!resolvedKind||effectiveLevel()===0)return;
   const runId=++activeRunId;
+  const callSlot=baselineSlot;
   activeKind=resolvedKind;
   const callNumbers=resolvedKind==='call'
     ?(Array.isArray(numbers)&&numbers.length?numbers:[number]).map(x=>String(x||'').trim()).filter(Boolean).slice(0,MAX_FULLSCREEN_CALL_NUMBERS)
@@ -444,7 +453,7 @@ async function playStatusAnimation({number,numbers,fromStatus,toStatus,element,f
     budgets:{typography:1,foreground:1,impact:2,reaction:2,secondary:1,flash:1}
   });
   try{
-    if(resolvedKind==='call')await playCallAnimation({numbers:callNumbers,rare,isLive:()=>activeRunId===runId,canSpeak:()=>!key||previous.get(key)?.state==='calling'});
+    if(resolvedKind==='call')await playCallAnimation({numbers:callNumbers,rare,isLive:()=>activeRunId===runId,canSpeak:()=>baselineSlot===callSlot&&canSpeakCurrentCall(previous,key,callNumbers[0])});
     else if(resolvedKind==='guided')await playGuidedAnimation({number,element,frame});
     else if(resolvedKind==='hold')await playHoldAnimation({number,element,frame});
     else if(resolvedKind==='cancel')await playCancelAnimation({number,element,frame});
