@@ -154,19 +154,20 @@ test('board build marker matches runtime and stale builds are detected without r
   const boardCode=fs.readFileSync('miniapp-v2/develop/board/board.js','utf8');
   const boardCss=fs.readFileSync('miniapp-v2/develop/board/board.css','utf8');
   const indexHtml=fs.readFileSync('miniapp-v2/develop/board/index.html','utf8');
-  expect(buildFile.version).toBe('20261114-call-foreground-v23');
-  expect(boardCode).toContain("const BOARD_BUILD_ID='20261114-call-foreground-v23'");
+  expect(buildFile.version).toBe('20261129-call-voice-v24');
+  expect(boardCode).toContain("const BOARD_BUILD_ID='20261129-call-voice-v24'");
   expect(boardCode).toContain("setInterval(()=>{void checkForBuildUpdate();},BUILD_CHECK_MS)");
-  expect(indexHtml).toContain('board.css?v=45');
+  expect(indexHtml).toContain('board.css?v=48');
   expect(boardCss).toContain('background:var(--sign-green-2);');
   expect(boardCss).toContain('box-shadow:0 6px 16px rgba(37,131,86,.32);');
-  expect(indexHtml).toContain('board-animations.js?v=39');
+  expect(indexHtml).toContain('board-animations.js?v=42');
+  expect(indexHtml).toContain('board-call-voice.js?v=4');
   expect(indexHtml).toContain('board-source-effects.js?v=20');
   expect(indexHtml).toContain('board-effects-runtime.js?v=22');
   expect(indexHtml).toContain('board-character-events.js?v=25');
   expect(indexHtml).toContain('board-idle-events.js?v=18');
   expect(indexHtml).toContain('board-show.js?v=1');
-  expect(indexHtml).toContain('board.js?v=45');
+  expect(indexHtml).toContain('board.js?v=46');
 
   await page.route('**/miniapp-v2/develop/board/board-build.json*', async route => {
     await route.fulfill({status:200,contentType:'application/json',body:'{"version":"future-build"}'});
@@ -174,6 +175,34 @@ test('board build marker matches runtime and stale builds are detected without r
   await installBoard(page,[payload([])]);
   const result=await page.evaluate(()=>window.ASOBOON_CALL_BOARD_TEST.checkForBuildUpdate({reload:false}));
   expect(result).toMatchObject({changed:true,version:'future-build'});
+});
+
+test('numeric CALL 2215 synchronizes full-screen guidance and always-enabled audio', async ({ page }) => {
+  test.setTimeout(45000);
+  await page.setViewportSize({width:1080,height:1920});
+  const h=await installBoard(page,[payload([{number:'2215',state:'waiting',order:1}]),payload([{number:'2215',state:'calling',order:1}])]);
+  await expect.poll(()=>page.evaluate(()=>window.ASOBOON_BOARD_CALL_VOICE.diagnostics().ready)).toBe(true);
+  const b=page.locator('#callVoiceToggle');
+  await b.click();
+  await expect.poll(()=>page.evaluate(()=>window.ASOBOON_BOARD_CALL_VOICE.diagnostics().state)).toBe('running');
+  await b.click();
+  expect(await page.evaluate(()=>window.ASOBOON_BOARD_CALL_VOICE.diagnostics().enabled)).toBe(true);
+  expect(await page.evaluate(()=>window.ASOBOON_BOARD_CALL_VOICE.numberParts(2215))).toEqual(['2000','200','10','5']);
+  await page.evaluate(()=>{window.__ASOBOON_BOARD_TEST_TIMING__=false;window.ASOBOON_BOARD_ANIMATIONS.setLevel(1)});
+  h.next();await h.refresh();
+  const overlay=page.locator('.fx-special-number.call');
+  await expect(overlay.locator('.fx-special-number-value')).toHaveText('2215');
+  await expect.poll(()=>page.evaluate(()=>window.ASOBOON_BOARD_CALL_VOICE.diagnostics().started)).toBe(1);
+  const visible=await overlay.evaluate(el=>{
+    const g=el.querySelector('.fx-call-group'),v=el.querySelector('.fx-special-number-value'),r=v.getBoundingClientRect();
+    return {heading:getComputedStyle(g,'::before').content,guide:getComputedStyle(g,'::after').content,w:r.width/innerWidth,h:r.height/innerHeight};
+  });
+  expect(visible.heading).toContain('お呼び出し中');
+  expect(visible.guide).toContain('スタッフに番号をお伝えください');
+  expect(visible.w).toBeGreaterThan(.9);
+  expect(visible.h).toBeGreaterThan(.65);
+  await expect.poll(()=>page.evaluate(()=>window.ASOBOON_BOARD_CALL_VOICE.diagnostics().completed),{timeout:25000}).toBe(1);
+  await expect(overlay).toHaveCount(0,{timeout:5000});
 });
 
 test('waiting reception numbers stay in front of fullscreen effects and calling banner shows live numbers', async ({ page }) => {
