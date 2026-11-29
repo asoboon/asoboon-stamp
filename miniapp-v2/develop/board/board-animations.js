@@ -753,7 +753,7 @@ function fitCallGroupNumbers(el){
       value.style.setProperty('--call-fit-x','1');
       value.style.setProperty('--call-fit-y','1');
       const base=value.getBoundingClientRect(), box=cell.getBoundingClientRect();
-      const fitX=Math.min(innerWidth*.92,box.width*.95)/Math.max(1,base.width);
+      const fitX=Math.min(innerWidth*.92,box.width*.92)/Math.max(1,base.width);
       const fitY=Math.min(innerHeight*.74,box.height*.88)/Math.max(1,base.height);
       value.style.setProperty('--call-fit-x',String(fitX));
       value.style.setProperty('--call-fit-y',String(fitY));
@@ -819,13 +819,7 @@ function specialNumberTakeover(numbers,kind='call',timeline=null){
     group.appendChild(cell);
   }
   el.appendChild(group);
-  const heading=document.createElement('div');
-  heading.className='fx-call-heading';
-  heading.textContent='お呼び出し中';
-  const guidance=document.createElement('div');
-  guidance.className='fx-call-guidance';
-  guidance.textContent='受付までお越しいただき、スタッフに番号をお伝えください。';
-  el.append(heading,guidance);
+  // Fixed guidance is drawn with group pseudo-elements, keeping the low-end DOM budget intact.
   let pulse=null;
   if(!tl.low&&tl.pulseEnd>tl.stableEnd){
     pulse=document.createElement('i');

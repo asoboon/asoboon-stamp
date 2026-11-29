@@ -15,7 +15,7 @@ const FAST_REFRESH_WINDOWS=Object.freeze([
 const REQUEST_TIMEOUT_MS=20000;
 const BOARD_CACHE_KEY='asoboon_call_board_last_good_v1';
 const BOARD_CACHE_MAX_AGE_MS=3*60*1000;
-const BOARD_BUILD_ID='20261114-call-foreground-v23';
+const BOARD_BUILD_ID='20261129-call-voice-v24';
 const BUILD_CHECK_MS=60*1000;
 const $=id=>document.getElementById(id);
 const state={timer:0,buildTimer:0,buildCheckBusy:false,reloadRequested:false,rows:[],slotKey:'',businessType:'',phase:'',lastColumns:0,lastGoodAt:0,busy:false,refreshMs:REFRESH_MS};
@@ -408,6 +408,8 @@ async function checkForBuildUpdate({reload=true}={}){
     const remote=String(data?.version||'').trim();
     if(!remote||remote===BOARD_BUILD_ID)return{changed:false,version:remote||BOARD_BUILD_ID};
     if(reload){
+      const fx=FX?.getDiagnostics?.();
+      if(fx?.running||fx?.queuedNow||fx?.activeFx)return{changed:true,version:remote,reason:'call-in-progress'};
       state.reloadRequested=true;
       clearTimeout(state.timer);
       clearInterval(state.buildTimer);
