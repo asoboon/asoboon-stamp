@@ -123,17 +123,18 @@ function transitionKind(fromStatus,toStatus){
 function callTiming(lvl=effectiveLevel()){
   return (reduced||lvl<=1)?CALL_TIMING.low:CALL_TIMING.high;
 }
-function callTimeline(lvl=effectiveLevel()){
+function callTimeline(lvl=effectiveLevel(),voiceMs=0){
   const low=reduced||lvl<=1;
   const timing=callTiming(lvl);
   const beats=low?CALL_BEATS.low:CALL_BEATS.high;
-  const total=timing.total;
+  const total=Math.max(timing.total,voiceMs>0?beats.anticipation+beats.breakthrough+voiceMs+beats.minOutro+750:0);
   const anticipation=beats.anticipation;
   const stableStart=anticipation+beats.breakthrough;
-  const stableEnd=stableStart+timing.stable;
+  const stable=Math.max(timing.stable,voiceMs+350);
+  const stableEnd=stableStart+stable;
   const pulseEnd=Math.max(stableEnd,Math.min(total-beats.minOutro,stableEnd+beats.pulse));
   const impactAt=anticipation+Math.round(beats.breakthrough*beats.slam);
-  return{low,total,stable:timing.stable,anticipation,breakthrough:beats.breakthrough,impactAt,stableStart,stableEnd,pulseEnd,outro:total-pulseEnd};
+  return{low,total,stable,anticipation,breakthrough:beats.breakthrough,impactAt,stableStart,stableEnd,pulseEnd,outro:total-pulseEnd};
 }
 function levelBDuration(kind,lvl=effectiveLevel()){
   const t=LOCAL_STATUS_DURATION[kind]||LOCAL_STATUS_DURATION.guided;
@@ -419,10 +420,19 @@ function pump(){
     },0);
   }
 }
-async function playStatusAnimation({number,numbers,fromStatus,toStatus,element,frame,kind,stableMs}={}){
+// Exact row identity first; order-only rekeys can be recovered only if the number is unique.
+function canSpeakCurrentCall(rows,key,number){
+  if(!key)return true;
+  const exact=rows.get(key);
+  if(exact&&exact.number===number)return exact.state==='calling';
+  const matches=[...rows.values()].filter(row=>row.number===number);
+  return matches.length===1&&matches[0].state==='calling';
+}
+async function playStatusAnimation({number,numbers,fromStatus,toStatus,element,frame,kind,stableMs,key}={}){
   const resolvedKind=kind||transitionKind(String(fromStatus||''),String(toStatus||''));
   if(!resolvedKind||effectiveLevel()===0)return;
   const runId=++activeRunId;
+  const callSlot=baselineSlot;
   activeKind=resolvedKind;
   const callNumbers=resolvedKind==='call'
     ?(Array.isArray(numbers)&&numbers.length?numbers:[number]).map(x=>String(x||'').trim()).filter(Boolean).slice(0,MAX_FULLSCREEN_CALL_NUMBERS)
@@ -443,7 +453,7 @@ async function playStatusAnimation({number,numbers,fromStatus,toStatus,element,f
     budgets:{typography:1,foreground:1,impact:2,reaction:2,secondary:1,flash:1}
   });
   try{
-    if(resolvedKind==='call')await playCallAnimation({numbers:callNumbers,rare,isLive:()=>activeRunId===runId});
+    if(resolvedKind==='call')await playCallAnimation({numbers:callNumbers,rare,isLive:()=>activeRunId===runId,canSpeak:()=>baselineSlot===callSlot&&canSpeakCurrentCall(previous,key,callNumbers[0])});
     else if(resolvedKind==='guided')await playGuidedAnimation({number,element,frame});
     else if(resolvedKind==='hold')await playHoldAnimation({number,element,frame});
     else if(resolvedKind==='cancel')await playCancelAnimation({number,element,frame});
@@ -737,6 +747,23 @@ function fitCallGroupNumbers(el){
     const cell=value.closest('.fx-call-cell');
     if(!cell)continue;
     const chars=String(value.textContent||'').length;
+    if(count===1){
+      // Fit the complete ticket on both axes; keep generous stroke/impact clearance.
+      value.style.fontSize=(innerHeight*.42)+'px';
+      value.style.setProperty('--call-fit-x','1');
+      value.style.setProperty('--call-fit-y','1');
+      const base=value.getBoundingClientRect(), box=cell.getBoundingClientRect();
+      const fitX=Math.min(innerWidth*.92,box.width*.95)/Math.max(1,base.width);
+      const fitY=Math.min(innerHeight*.74,box.height*.88)/Math.max(1,base.height);
+      value.style.setProperty('--call-fit-x',String(fitX));
+      value.style.setProperty('--call-fit-y',String(fitY));
+      const fitted=value.getBoundingClientRect();
+      value.dataset.renderHeightVh=String(fitted.height/Math.max(1,innerHeight)*100);
+      value.dataset.renderWidthRatio=String(fitted.width/Math.max(1,box.width));
+      value.dataset.minHeightVh='14';
+      value.dataset.guaranteedChars=String(chars<=6);
+      continue;
+    }
     const targetVh=count===1
       ?(chars<=4?24:chars===5?17:chars===6?14.5:14)
       :(count<=4?12.2:7.4);
@@ -761,10 +788,10 @@ function fitCallGroupNumbers(el){
     value.dataset.guaranteedChars=String(chars<=6);
   }
 }
-function specialNumberTakeover(numbers,kind='call'){
+function specialNumberTakeover(numbers,kind='call',timeline=null){
   const values=(Array.isArray(numbers)?numbers:[numbers]).map(x=>String(x||'').trim()).filter(Boolean).slice(0,MAX_FULLSCREEN_CALL_NUMBERS);
   if(!values.length||effectiveLevel()===0)return Promise.resolve();
-  const tl=callTimeline();
+  const tl=timeline||callTimeline();
   const duration=tl.total;
   M?.requestVisual?.('number',{priority:'essential'});
 
@@ -792,6 +819,13 @@ function specialNumberTakeover(numbers,kind='call'){
     group.appendChild(cell);
   }
   el.appendChild(group);
+  const heading=document.createElement('div');
+  heading.className='fx-call-heading';
+  heading.textContent='お呼び出し中';
+  const guidance=document.createElement('div');
+  guidance.className='fx-call-guidance';
+  guidance.textContent='受付までお越しいただき、スタッフに番号をお伝えください。';
+  el.append(heading,guidance);
   let pulse=null;
   if(!tl.low&&tl.pulseEnd>tl.stableEnd){
     pulse=document.createElement('i');
@@ -833,9 +867,9 @@ function specialNumberTakeover(numbers,kind='call'){
     {opacity:0,transform:'translate3d(0,-6vh,0) scale(3.1) rotate(-3deg)',offset:0},
     {opacity:0,transform:'translate3d(0,-6vh,0) scale(3.1) rotate(-3deg)',offset:at(a),easing:'cubic-bezier(.75,0,1,.55)'},
     {opacity:1,transform:'translate3d(0,16px,0) scale(.9) rotate(0deg)',offset:at(tl.impactAt),easing:'ease-out'},
-    {opacity:1,transform:'translate3d(-34px,-40px,0) scale(1.2) rotate(-2deg)',offset:at(tl.impactAt+hit*.2),easing:'ease-in-out'},
-    {opacity:1,transform:'translate3d(26px,22px,0) scale(.94) rotate(1.3deg)',offset:at(tl.impactAt+hit*.4),easing:'ease-in-out'},
-    {opacity:1,transform:'translate3d(-14px,-12px,0) scale(1.05) rotate(-.6deg)',offset:at(tl.impactAt+hit*.6),easing:'ease-in-out'},
+    {opacity:1,transform:'translate3d(-4px,-12px,0) scale(1.025) rotate(0deg)',offset:at(tl.impactAt+hit*.2),easing:'ease-in-out'},
+    {opacity:1,transform:'translate3d(4px,10px,0) scale(.98) rotate(0deg)',offset:at(tl.impactAt+hit*.4),easing:'ease-in-out'},
+    {opacity:1,transform:'translate3d(-2px,-5px,0) scale(1.012) rotate(0deg)',offset:at(tl.impactAt+hit*.6),easing:'ease-in-out'},
     {opacity:1,transform:'translate3d(6px,5px,0) scale(.99) rotate(.2deg)',offset:at(tl.impactAt+hit*.8),easing:'ease-out'},
     {opacity:1,transform:rest,offset:at(tl.stableStart)},
     {opacity:1,transform:rest,offset:at(tl.pulseEnd),easing:'ease-in'},
@@ -938,7 +972,7 @@ function specialNumberTakeover(numbers,kind='call'){
 
     const lights=fxNode(back,'fx-call-lights');
     const blink=fxNode(lights,'fx-call-lights-alt');
-    const cycle=640,loops=Math.max(1,Math.floor((tl.pulseEnd-tl.impactAt)/cycle));
+    const cycle=640,loops=Math.min(3,Math.max(1,Math.floor((tl.pulseEnd-tl.impactAt)/cycle)));
     jobs.push(animateElement(lights,[
       {opacity:0,offset:0},{opacity:0,offset:at(tl.impactAt)},{opacity:1,offset:at(tl.impactAt+120)},{opacity:1,offset:at(tl.pulseEnd)},{opacity:0,offset:1}
     ],opts));
@@ -1405,12 +1439,14 @@ function specialFocusRect(){
   return{left,top,width,height,right:left+width,bottom:top+height};
 }
 
-async function playCallAnimation({numbers,rare,isLive=()=>true}){
+async function playCallAnimation({numbers,rare,isLive=()=>true,canSpeak=()=>true}){
   const values=(Array.isArray(numbers)?numbers:[]).map(x=>String(x||'').trim()).filter(Boolean).slice(0,MAX_FULLSCREEN_CALL_NUMBERS);
   if(!values.length)return;
   const focusRect=specialFocusRect();
   const lvl=effectiveLevel();
-  const tl=callTimeline(lvl);
+  const voice=window.ASOBOON_BOARD_CALL_VOICE;
+  const prepared=canSpeak()?voice?.prepare(values[0]):null;
+  const tl=callTimeline(lvl,prepared?Math.ceil(prepared.duration*1000):0);
   const impactAt=tl.impactAt;
   const peakMs=Math.max(120,tl.stableStart-impactAt);
 
@@ -1418,7 +1454,8 @@ async function playCallAnimation({numbers,rare,isLive=()=>true}){
   const screen=specialScreen('call',focusRect,{duration:tl.total});
   const charge=callCharge(focusRect,{duration:tl.anticipation});
   const reaction=screenReaction('call',{duration:Math.min(820,peakMs+170),anticipation:impactAt});
-  const numberFx=specialNumberTakeover(values,'call');
+  const numberFx=specialNumberTakeover(values,'call',tl);
+  const audio=prepared?waitMs(tl.stableStart,{rawTiming:true}).then(()=>isLive()&&canSpeak()?voice.play(prepared):null):Promise.resolve();
   const burst=pachinkoBurst('call',focusRect,{duration:peakMs,delay:impactAt});
   const signature=statusSignature('call',{duration:Math.max(peakMs,tl.total-impactAt),delay:impactAt});
   const finale=statusFinale('call',focusRect,{duration:peakMs,delay:impactAt});
@@ -1429,7 +1466,7 @@ async function playCallAnimation({numbers,rare,isLive=()=>true}){
     return runParticles('call',focusRect,{rare,level:lvl,secondary:true,maxDuration:peakMs});
   });
 
-  await Promise.all([screen,charge,numberFx,burst,signature,finale,impact,reaction,flash]);
+  await Promise.all([screen,charge,numberFx,burst,signature,finale,impact,reaction,flash,audio]);
   if(isLive())choreoPhase('aftermath','NUMBER');
 }
 async function playGuidedAnimation({element,frame}){

@@ -1873,3 +1873,26 @@ body{
 @media (prefers-reduced-motion: reduce){
   .fw-shard{display:none!important}
 }
+
+/* CALL preview: number takes priority over decoration; fit all digits on both axes. */
+.fx-special-number[data-call-count="1"] .fx-call-group{
+  width:100vw;height:94vh;max-width:none;max-height:none;padding:1vh 1vw;
+}
+.fx-special-number[data-call-count="1"] .fx-special-number-value{
+  flex:none;width:max-content;max-width:none;line-height:1;
+  letter-spacing:-.035em;
+  transform:scaleX(var(--call-fit-x,1)) scaleY(var(--call-fit-y,1));
+}
+
+.board-call-voice-control{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:clamp(10px,1.2vw,14px)}
+.board-call-voice-control button{font:inherit;color:inherit;background:#214f50;border:1px solid #79c7bc;border-radius:6px;padding:4px 10px;cursor:pointer}
+
+.fx-call-heading,.fx-call-guidance{
+  position:absolute;left:3vw;right:3vw;z-index:4;text-align:center;
+  color:#fff;font-weight:900;line-height:1.35;letter-spacing:.02em;
+  text-shadow:0 2px 5px #391000;pointer-events:none;
+}
+.fx-call-heading{top:2.5vh;font-size:clamp(18px,4vw,64px)}
+.fx-call-guidance{bottom:2.5vh;font-size:clamp(14px,2.8vw,42px)}
+
+.board-call-voice-control button[data-ready="false"]{background:#734b16;color:#fff;border-color:#ffda8a}
