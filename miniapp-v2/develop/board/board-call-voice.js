@@ -36,7 +36,7 @@ async function preloadAnnouncements(){
  if(announcementLoading)return announcementLoading;
  announcementLoading=(async()=>{
   const c=context();
-  const responses=await Promise.all(Array.from({length:9},(_,i)=>fetch(new URL('announcements/'+String(i+1).padStart(2,'0')+'.mp3?v=20261206a',BASE))));
+  const responses=await Promise.all(Array.from({length:9},(_,i)=>fetch(new URL('announcements/'+String(i+1).padStart(2,'0')+'.mp3?v=20261206b',BASE))));
   if(responses.some(r=>!r.ok))throw Error('announcement assets unavailable');
   announcementBuffers=await Promise.all(responses.map(async r=>c.decodeAudioData(await r.arrayBuffer())));
   announcementLoadFailed=false;update();
