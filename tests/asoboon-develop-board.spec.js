@@ -2568,3 +2568,26 @@ test('releaseAnimation is exported and CALL interruption leaves no owned FX node
   await expect(page.locator('.fx-special-number,.fx-call-charge,.fx-status-finale,.fx-impact-flash,.fx-pachinko-burst,.fx-status-signature,.fx-special-screen')).toHaveCount(0);
   expect(await page.evaluate(()=>getComputedStyle(document.querySelector('.board')).transform)).toBe('none');
 });
+
+test('idle announcements load all clips, preempt on a real CALL, and stop when closed', async ({page}) => {
+  test.setTimeout(45000);
+  await page.addInitScript(()=>{
+    const real=window.setTimeout.bind(window);
+    window.setTimeout=(f,ms,...args)=>real(f,ms>=30000&&ms<=60000?600:ms,...args);
+  });
+  const h=await installBoard(page,[payload([{number:'2215',state:'waiting',order:1}]),payload([{number:'2215',state:'calling',order:1}]),payload([],{businessType:'休館'})],{fixedIso:'2026-09-19T01:00:00.000Z'});
+  await page.locator('.brand-mark').click();
+  const voice=()=>page.evaluate(()=>window.ASOBOON_BOARD_CALL_VOICE.diagnostics());
+  await expect.poll(async()=> (await voice()).announcementReady).toBe(true);
+  await expect.poll(async()=> (await voice()).announcementPlaying).toBe(true);
+  expect((await voice()).gain).toBe(1.5);
+  h.next();await h.refresh();
+  await expect.poll(async()=> (await voice()).announcementInterrupted).toBeGreaterThan(0);
+  expect((await voice()).announcementPlaying).toBe(false);
+  await expect.poll(async()=> (await voice()).started).toBe(1);
+  await expect.poll(async()=> (await voice()).completed,{timeout:25000}).toBe(1);
+  h.next();await h.refresh();
+  await expect.poll(async()=> (await voice()).announcementAllowed).toBe(false);
+  expect((await voice()).announcementPlaying).toBe(false);
+  expect(h.pageErrors).toEqual([]);
+});
