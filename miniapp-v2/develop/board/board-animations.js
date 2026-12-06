@@ -290,6 +290,8 @@ function observe({slotKey,rows,previousFrame,grid,onBeforeRealChange}={}){
   if(document.visibilityState!=='hidden'&&effectiveLevel()>0){
     const hasNewCall=events.some(x=>x.kind==='call');
     if(hasNewCall){
+      window.ASOBOON_BOARD_CALL_VOICE?.reserveCall?.();
+      window.ASOBOON_BOARD_CALL_VOICE?.releaseCall?.();
       abortActiveForCall('new-call');
       const oldLevelB=queue.filter(x=>x.kind!=='call').length;
       if(oldLevelB){
@@ -458,6 +460,7 @@ async function playStatusAnimation({number,numbers,fromStatus,toStatus,element,f
     else if(resolvedKind==='hold')await playHoldAnimation({number,element,frame});
     else if(resolvedKind==='cancel')await playCancelAnimation({number,element,frame});
   }finally{
+    if(resolvedKind==='call')window.ASOBOON_BOARD_CALL_VOICE?.releaseCall?.();
     M?.endChoreography?.('complete');
     if(activeRunId===runId)activeKind='';
     diagnostics.activeFx=Math.max(0,diagnostics.activeFx-1);
@@ -1439,6 +1442,7 @@ async function playCallAnimation({numbers,rare,isLive=()=>true,canSpeak=()=>true
   const focusRect=specialFocusRect();
   const lvl=effectiveLevel();
   const voice=window.ASOBOON_BOARD_CALL_VOICE;
+  voice?.reserveCall?.();
   const prepared=canSpeak()?voice?.prepare(values[0]):null;
   const tl=callTimeline(lvl,prepared?Math.ceil(prepared.duration*1000):0);
   const impactAt=tl.impactAt;
