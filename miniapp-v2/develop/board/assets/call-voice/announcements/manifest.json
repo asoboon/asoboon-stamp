@@ -1,0 +1,77 @@
+{
+  "voice": "VOICEVOX:春日部つむぎ",
+  "clips": [
+    {
+      "id": 1,
+      "text": "アソブーンの中には、お手洗い、ロッカー、自動販売機がございます。",
+      "sha256": "ba7832f5ae99288329cbad0750af67d38c2fb889e29cc059e348f45eed368f72",
+      "file": "01.wav",
+      "mp3_sha256": "830bd8b03a1522a5c45acc2d6bf5ebb3509c3ce6978512b115907f91286a4245",
+      "duration": 5.493333
+    },
+    {
+      "id": 2,
+      "text": "アソブーンの中では、お食事はできません。お飲み物は、お靴のエリアでお願いします。",
+      "sha256": "76ddd8f042c854f49de1fea988abe239c413bf5c3ecbf2b6abfc27713f4efb6d",
+      "file": "02.wav",
+      "mp3_sha256": "85ab07e40617c413303eb70a5af9941b659fa48b632bcb22d10b3b5d39c4d6bf",
+      "duration": 6.304
+    },
+    {
+      "id": 3,
+      "text": "保護者の皆さま、お子さまから目を離さず、安全に楽しくお過ごしください。",
+      "sha256": "17b2cf6d40fa560fedf5bcd3d0f089c77c5a78e27e20728a71914060c07c1373",
+      "file": "03.wav",
+      "mp3_sha256": "cc89917474ebc92e0eeeb42754d5c4eed240e4219f93d84aa180034d2242fe11",
+      "duration": 5.642667
+    },
+    {
+      "id": 4,
+      "text": "サーキットの乗り物は、一回につき三周で交代です。みんなで順番を守って楽しみましょう。",
+      "sha256": "93863dda38d5c55eec8d9bed5cdbc2f731f8f31c5175ebb7c63c258b5776397b",
+      "file": "04.wav",
+      "mp3_sha256": "12a4201646a2ae6b769200a623896b5cacbf37ae39ac0c47f7040b22c2c45d11",
+      "duration": 6.794667
+    },
+    {
+      "id": 5,
+      "text": "アソブーンは、入退場が可能です。皆さまで退場される際は、ロッカーを空にしてからご退場ください。",
+      "sha256": "62f1ee792fbe13a6e0488fa8e85abe18451d8d76d9248e3f5cbe39b347eec3c0",
+      "file": "05.wav",
+      "mp3_sha256": "65c5d8e308a5ee6c68d0d14999921d1db041ec8d9c44f7bdaea49abcf559a970",
+      "duration": 7.744
+    },
+    {
+      "id": 6,
+      "text": "大人の方がお一人で退場される際は、黄色のホルダーをお持ちください。",
+      "sha256": "015253b4345ab7a21e6ecb7e2cc7743a5e3ad54b3228e8708fc0dc088a3d4e12",
+      "file": "06.wav",
+      "mp3_sha256": "f533a869e6099718e7930f42cebb2e9c43eb522ef966bf7b8f29af2843884e6d",
+      "duration": 5.056
+    },
+    {
+      "id": 7,
+      "text": "赤色のホルダーには、ロッカーの鍵がついています。鍵の番号をご確認のうえ、同じ番号のロッカーをご利用ください。",
+      "sha256": "4e9fc81d454f635e1b0fda03878b3befe27174625afaef288fb5ebcfd3b58dd9",
+      "file": "07.wav",
+      "mp3_sha256": "cb907577d7f0dfe2ee4cf4965ec19282d55e8a03e3e9ef9f82c3838fb1910771",
+      "duration": 8.842667
+    },
+    {
+      "id": 8,
+      "text": "受付番号の呼び出し状況は、こちらの掲示板でご確認いただけます。",
+      "sha256": "3fcd5c9a58ff59b2a4acd2b3a5c60ada27a1a759e5205b6e3dd2f20b9a8ae7c2",
+      "file": "08.wav",
+      "mp3_sha256": "489e8323f4b8edaac0d28b4f0f75346a29f8e366c41d4682608427ead01732a2",
+      "duration": 5.130667
+    },
+    {
+      "id": 9,
+      "text": "アソブーンへようこそ！たくさん遊んで、楽しい思い出を作ってくださいね！",
+      "sha256": "04774a18275d18c11be5765ad2caed28d3de6eda0e96bc18a86c04cdd9e9f7e9",
+      "file": "09.wav",
+      "mp3_sha256": "4a67c41969842f7dc839e61eb4896da50e931dbbe8e79b05b4d66a09f2294c49",
+      "duration": 5.269333
+    }
+  ]
+}

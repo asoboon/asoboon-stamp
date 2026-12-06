@@ -15,7 +15,7 @@ const FAST_REFRESH_WINDOWS=Object.freeze([
 const REQUEST_TIMEOUT_MS=20000;
 const BOARD_CACHE_KEY='asoboon_call_board_last_good_v1';
 const BOARD_CACHE_MAX_AGE_MS=3*60*1000;
-const BOARD_BUILD_ID='20261129-call-voice-v24';
+const BOARD_BUILD_ID='20261206-announcements-v25';
 const BUILD_CHECK_MS=60*1000;
 const $=id=>document.getElementById(id);
 const state={timer:0,buildTimer:0,buildCheckBusy:false,reloadRequested:false,rows:[],slotKey:'',businessType:'',phase:'',lastColumns:0,lastGoodAt:0,busy:false,refreshMs:REFRESH_MS};
@@ -293,6 +293,7 @@ function renderStaticBoard(context,data){
   updateDiagnostics(context,data);
 }
 function renderPayload(data){
+  const voice=window.ASOBOON_BOARD_CALL_VOICE;
   const context=resolveBoardContext(new Date(),data?.boardType||data?.businessType);
   state.businessType=context.businessType;
   state.phase=context.phase;
@@ -300,10 +301,12 @@ function renderPayload(data){
   updateDiagnostics(context,data);
 
   if(data?.businessDate&&String(data.businessDate)!==tokyoDateKey(new Date())){
+    voice?.setAnnouncementContext?.(false);
     renderStaticBoard({...context,phase:'checking',slotKey:'',slotLabel:'確認中',slotSuffix:'',detail:'営業日を確認しています'},data);
     return;
   }
   if(context.phase!=='active'){
+    voice?.setAnnouncementContext?.(false);
     renderStaticBoard(context,data);
     state.lastGoodAt=Date.now();
     return;
@@ -311,6 +314,7 @@ function renderPayload(data){
 
   const slot=Array.isArray(data?.slots)?data.slots.find(x=>String(x?.key||'')===context.slotKey):null;
   if(!slot){
+    voice?.setAnnouncementContext?.(false);
     renderStaticBoard({...context,phase:'checking',slotKey:'',slotLabel:'確認中',slotSuffix:'',detail:'受付枠を確認しています'},data);
     return;
   }
@@ -324,6 +328,7 @@ function renderPayload(data){
   // One board: the active timed admission round plus the independent
   // AirWAIT 0022 queue, which does not switch at 12:00/14:30.
   const dedicatedAvailable=Array.isArray(data?.waitingDedicated?.rows);
+  voice?.setAnnouncementContext?.(data?.stale!==true&&dedicatedAvailable&&String(data?.businessDate||'')===tokyoDateKey(new Date())&&tokyoParts(now).hour>=10);
   const allRows=normalizeRows(combineDisplayRows(scopedRows,
     dedicatedAvailable?data.waitingDedicated.rows:[]));
   const grid=$('queueGrid');
@@ -373,6 +378,7 @@ async function fetchBoard(){
     if(!r.ok||d?.ok!==true)throw Error(String(d?.error||'呼出状況を取得できません'));
     renderPayload(d);
   }catch(e){
+    window.ASOBOON_BOARD_CALL_VOICE?.setAnnouncementContext?.(false);
     SHOW?.onCommunicationError();
     if(DIRECTOR?.onCommunicationError)DIRECTOR.onCommunicationError();else IDLE?.onCommunicationError?.();
     let recoveredFromCache=false;
@@ -409,7 +415,7 @@ async function checkForBuildUpdate({reload=true}={}){
     if(!remote||remote===BOARD_BUILD_ID)return{changed:false,version:remote||BOARD_BUILD_ID};
     if(reload){
       const fx=FX?.getDiagnostics?.();
-      if(fx?.running||fx?.queuedNow||fx?.activeFx)return{changed:true,version:remote,reason:'call-in-progress'};
+      if(fx?.running||fx?.queuedNow||fx?.activeFx||window.ASOBOON_BOARD_CALL_VOICE?.diagnostics?.().announcementPlaying)return{changed:true,version:remote,reason:'call-in-progress'};
       state.reloadRequested=true;
       clearTimeout(state.timer);
       clearInterval(state.buildTimer);
