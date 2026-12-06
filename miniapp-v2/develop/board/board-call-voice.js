@@ -85,8 +85,8 @@ function plan(value){
  return parts?['chime','prefix',...parts,'suffix','guide','prefix',...parts,'suffix']:null;
 }
 function update(){
- const b=document.getElementById('callVoiceToggle');
- if(b){b.textContent=ctx?.state==='running'&&buffer?'音声ON':'音声ON（再生許可待ち）';b.dataset.ready=String(ctx?.state==='running'&&!!buffer)}
+ const footer=document.querySelector('.board-footer');
+ if(footer)footer.dataset.audioReady=String(ctx?.state==='running'&&!!buffer);
 }
 function context(){
  if(!ctx){const C=window.AudioContext||window.webkitAudioContext;if(!C)throw Error('Web Audio unavailable');ctx=new C();ctx.onstatechange=update}
@@ -130,22 +130,20 @@ function play(prepared){
   }catch(e){lastError=String(e.message||e);silence();resolve(false)}
  });
 }
-function mount(){
- const footer=document.querySelector('.board-footer');
- if(!footer)return;
- const wrap=document.createElement('span');wrap.className='board-call-voice-control';
- const b=document.createElement('button');b.type='button';b.id='callVoiceToggle';
- b.addEventListener('click',()=>{
-  if(ctx?.state==='running'&&buffer)return;
-  try{const c=context();void c.resume().catch(e=>{lastError=String(e.message||e);update()});void preload()}catch(e){lastError=String(e.message||e)}
-  update();
- });
- const credit=document.createElement('small');credit.textContent='VOICEVOX:春日部つむぎ';wrap.append(b,credit);const center=footer.querySelector('.footer-center');(center||footer).append(wrap);
- try{const c=context();void c.resume().catch(e=>{lastError=String(e.message||e);update()});void preload()}catch(e){lastError=String(e.message||e)}
+function unlockAudio(){
+ try{const c=context();if(c.state!=='running')void c.resume().catch(e=>{lastError=String(e.message||e);update()});void preload()}catch(e){lastError=String(e.message||e)}
  update();
 }
-document.addEventListener('pointerdown',e=>{if(ctx?.state!=='running'&&!e.target.closest?.('#callVoiceToggle')){try{void context().resume().catch(()=>{});void preload()}catch{}}},{capture:true});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){silence();stopAnnouncement();clearTimeout(announcementTimer)}else if(announcementAllowed)delayAnnouncement()});
+function mount(){
+ const footer=document.querySelector('.board-footer');
+ if(footer){
+  const wrap=document.createElement('span');wrap.className='board-call-voice-control';
+  const credit=document.createElement('small');credit.textContent='VOICEVOX:春日部つむぎ';wrap.append(credit);const center=footer.querySelector('.footer-center');(center||footer).append(wrap);
+ }
+ unlockAudio();
+}
+for(const event of ['pointerdown','pointerup','keydown','touchend'])document.addEventListener(event,unlockAudio,{capture:true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){silence();stopAnnouncement();clearTimeout(announcementTimer)}else {unlockAudio();if(announcementAllowed)delayAnnouncement()}});
 window.addEventListener('pagehide',()=>{silence();stopAnnouncement();clearTimeout(announcementTimer)});
 window.ASOBOON_BOARD_CALL_VOICE=Object.freeze({numberParts,plan,prepare,play,reserveCall,releaseCall,setAnnouncementContext,diagnostics:()=>({enabled:true,ready:!!buffer,state:ctx?.state||'none',started,completed,lastError,gain:GAIN,announcementReady:announcementBuffers.length===9,announcementPlaying:!!announcementSource,announcementPlayed,announcementInterrupted,announcementAllowed,minGap:MIN_GAP,maxGap:MAX_GAP,callReserved})});
 mount();

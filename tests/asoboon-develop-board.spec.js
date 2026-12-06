@@ -157,11 +157,11 @@ test('board build marker matches runtime and stale builds are detected without r
   expect(buildFile.version).toBe('20261206-announcements-v25');
   expect(boardCode).toContain("const BOARD_BUILD_ID='20261206-announcements-v25'");
   expect(boardCode).toContain("setInterval(()=>{void checkForBuildUpdate();},BUILD_CHECK_MS)");
-  expect(indexHtml).toContain('board.css?v=48');
+  expect(indexHtml).toContain('board.css?v=49');
   expect(boardCss).toContain('background:var(--sign-green-2);');
   expect(boardCss).toContain('box-shadow:0 6px 16px rgba(37,131,86,.32);');
-  expect(indexHtml).toContain('board-animations.js?v=43');
-  expect(indexHtml).toContain('board-call-voice.js?v=5');
+  expect(indexHtml).toContain('board-animations.js?v=44');
+  expect(indexHtml).toContain('board-call-voice.js?v=6');
   expect(indexHtml).toContain('board-source-effects.js?v=20');
   expect(indexHtml).toContain('board-effects-runtime.js?v=22');
   expect(indexHtml).toContain('board-character-events.js?v=25');
@@ -182,10 +182,9 @@ test('numeric CALL 2215 synchronizes full-screen guidance and always-enabled aud
   await page.setViewportSize({width:1080,height:1920});
   const h=await installBoard(page,[payload([{number:'2215',state:'waiting',order:1}]),payload([{number:'2215',state:'calling',order:1}])]);
   await expect.poll(()=>page.evaluate(()=>window.ASOBOON_BOARD_CALL_VOICE.diagnostics().ready)).toBe(true);
-  const b=page.locator('#callVoiceToggle');
-  await b.click();
+  await expect(page.locator('#callVoiceToggle')).toHaveCount(0);
+  await page.locator('.brand-mark').click();
   await expect.poll(()=>page.evaluate(()=>window.ASOBOON_BOARD_CALL_VOICE.diagnostics().state)).toBe('running');
-  await b.click();
   expect(await page.evaluate(()=>window.ASOBOON_BOARD_CALL_VOICE.diagnostics().enabled)).toBe(true);
   expect(await page.evaluate(()=>window.ASOBOON_BOARD_CALL_VOICE.numberParts(2215))).toEqual(['2000','200','10','5']);
   await page.evaluate(()=>{window.__ASOBOON_BOARD_TEST_TIMING__=false;window.ASOBOON_BOARD_ANIMATIONS.setLevel(1)});
