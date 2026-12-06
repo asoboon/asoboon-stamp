@@ -154,20 +154,20 @@ test('board build marker matches runtime and stale builds are detected without r
   const boardCode=fs.readFileSync('miniapp-v2/develop/board/board.js','utf8');
   const boardCss=fs.readFileSync('miniapp-v2/develop/board/board.css','utf8');
   const indexHtml=fs.readFileSync('miniapp-v2/develop/board/index.html','utf8');
-  expect(buildFile.version).toBe('20261206-announcements-v25');
-  expect(boardCode).toContain("const BOARD_BUILD_ID='20261206-announcements-v25'");
+  expect(buildFile.version).toBe('20261206-voice-volume-v26');
+  expect(boardCode).toContain("const BOARD_BUILD_ID='20261206-voice-volume-v26'");
   expect(boardCode).toContain("setInterval(()=>{void checkForBuildUpdate();},BUILD_CHECK_MS)");
   expect(indexHtml).toContain('board.css?v=49');
   expect(boardCss).toContain('background:var(--sign-green-2);');
   expect(boardCss).toContain('box-shadow:0 6px 16px rgba(37,131,86,.32);');
   expect(indexHtml).toContain('board-animations.js?v=44');
-  expect(indexHtml).toContain('board-call-voice.js?v=6');
+  expect(indexHtml).toContain('board-call-voice.js?v=7');
   expect(indexHtml).toContain('board-source-effects.js?v=20');
   expect(indexHtml).toContain('board-effects-runtime.js?v=22');
   expect(indexHtml).toContain('board-character-events.js?v=25');
   expect(indexHtml).toContain('board-idle-events.js?v=18');
   expect(indexHtml).toContain('board-show.js?v=1');
-  expect(indexHtml).toContain('board.js?v=47');
+  expect(indexHtml).toContain('board.js?v=48');
 
   await page.route('**/miniapp-v2/develop/board/board-build.json*', async route => {
     await route.fulfill({status:200,contentType:'application/json',body:'{"version":"future-build"}'});
@@ -2581,7 +2581,7 @@ test('idle announcements load all clips, preempt on a real CALL, and stop when c
   const voice=()=>page.evaluate(()=>window.ASOBOON_BOARD_CALL_VOICE.diagnostics());
   await expect.poll(async()=> (await voice()).announcementReady).toBe(true);
   await expect.poll(async()=> (await voice()).announcementPlaying).toBe(true);
-  expect((await voice()).gain).toBe(1.5);
+  expect((await voice()).gain).toBe(2);
   h.next();await h.refresh();
   await expect.poll(async()=> (await voice()).announcementInterrupted).toBeGreaterThan(0);
   expect((await voice()).announcementPlaying).toBe(false);
