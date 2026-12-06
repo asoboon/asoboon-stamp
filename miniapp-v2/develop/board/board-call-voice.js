@@ -3,7 +3,7 @@
 const BASE=new URL('./assets/call-voice/',document.currentScript.src);
 let ctx=null,buffer=null,index=null,loading=null,lastError='',started=0,completed=0;
 let activeSources=[],callFinish=null,output=null;
-const GAIN=1.5,MIN_GAP=30000,MAX_GAP=60000;
+const GAIN=2,MIN_GAP=30000,MAX_GAP=60000;
 let announcementBuffers=[],announcementLoading=null,announcementSource=null,announcementAllowed=false,announcementFreshUntil=0,announcementTimer=0,announcementBag=[],lastAnnouncement=-1,announcementPlayed=0,announcementInterrupted=0,callReserved=false;
 function connect(source){
  if(!output){const gain=ctx.createGain();gain.gain.value=GAIN;const limiter=ctx.createDynamicsCompressor();limiter.threshold.value=-3;limiter.knee.value=0;limiter.ratio.value=20;limiter.attack.value=.001;limiter.release.value=.08;gain.connect(limiter);limiter.connect(ctx.destination);output=gain}

@@ -17,10 +17,10 @@ const flush=()=>new Promise(r=>setImmediate(r));
 function tick(){const [key,t]=[...timers].find(([k,x])=>x.ms>=30000&&x.ms<=60000);timers.delete(key);now+=t.ms;v.setAnnouncementContext(true);t.fn()}
 v.setAnnouncementContext(true);await flush();assert.equal(v.diagnostics().announcementReady,true);
 assert.equal(fetches.filter(x=>x.includes('/announcements/')).length,9);
-tick();assert.equal(v.diagnostics().announcementPlaying,true);assert.equal(gainValue,1.5);
+tick();assert.equal(v.diagnostics().announcementPlaying,true);assert.equal(gainValue,2);
 let first=created.at(-1);v.reserveCall();assert(first.stopped);assert.equal(v.diagnostics().announcementPlaying,false);assert.equal(v.diagnostics().announcementInterrupted,1);
 v.releaseCall();tick();assert(v.diagnostics().announcementPlaying);v.setAnnouncementContext(false);assert(!v.diagnostics().announcementPlaying);assert.equal(timers.size,0);
 v.setAnnouncementContext(true);await flush();tick();assert(v.diagnostics().announcementPlaying);created.at(-1).onended();assert(!v.diagnostics().announcementPlaying);assert.equal(timers.size,1);
 assert.equal(v.diagnostics().minGap,30000);assert.equal(v.diagnostics().maxGap,60000);
-console.log('PASS: preload 9, random timer range, gain 1.5, CALL preemption, disable, restart, end cleanup');
+console.log('PASS: preload 9, random timer range, gain 2, CALL preemption, disable, restart, end cleanup');
 })().catch(e=>{console.error(e);process.exitCode=1});
