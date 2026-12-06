@@ -192,6 +192,7 @@ test('numeric CALL 2215 synchronizes full-screen guidance and always-enabled aud
   const overlay=page.locator('.fx-special-number.call');
   await expect(overlay.locator('.fx-special-number-value')).toHaveText('2215');
   await expect.poll(()=>page.evaluate(()=>window.ASOBOON_BOARD_CALL_VOICE.diagnostics().started)).toBe(1);
+  await expect.poll(()=>overlay.locator('.fx-special-number-value').evaluate(v=>v.getBoundingClientRect().width/innerWidth),{timeout:3000}).toBeGreaterThan(.9);
   const visible=await overlay.evaluate(el=>{
     const g=el.querySelector('.fx-call-group'),v=el.querySelector('.fx-special-number-value'),r=v.getBoundingClientRect();
     return {heading:getComputedStyle(g,'::before').content,guide:getComputedStyle(g,'::after').content,w:r.width/innerWidth,h:r.height/innerHeight};

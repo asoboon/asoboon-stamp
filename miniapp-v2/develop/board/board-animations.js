@@ -756,7 +756,7 @@ function fitCallGroupNumbers(el){
       value.style.setProperty('--call-fit-x','1');
       value.style.setProperty('--call-fit-y','1');
       const base=value.getBoundingClientRect(), box=cell.getBoundingClientRect();
-      const fitX=Math.min(innerWidth*.95,box.width*.95)/Math.max(1,base.width);
+      const fitX=Math.min(innerWidth*.92,box.width*.92)/Math.max(1,base.width);
       const fitY=Math.min(innerHeight*.74,box.height*.88)/Math.max(1,base.height);
       value.style.setProperty('--call-fit-x',String(fitX));
       value.style.setProperty('--call-fit-y',String(fitY));
