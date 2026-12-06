@@ -60,6 +60,7 @@ function setAnnouncementContext(allowed){
  announcementFreshUntil=allowed?Date.now()+25000:0;
  if(!allowed){clearTimeout(announcementTimer);stopAnnouncement()}
  else {if(announcementBuffers.length!==9)void preloadAnnouncements();if(!was)delayAnnouncement()}
+ update();
 }
 function reserveCall(){callReserved=true;stopAnnouncement();clearTimeout(announcementTimer)}
 function releaseCall(){callReserved=false;if(announcementAllowed)delayAnnouncement()}
@@ -89,7 +90,7 @@ function plan(value){
 function update(){
  const running=ctx?.state==='running';
  if(running&&!trustedGesture&&!window.navigator?.userActivation?.hasBeenActive)automaticStart=true;
- const assetsReady=!!buffer&&announcementBuffers.length===9;
+ const assetsReady=!!buffer&&(!announcementAllowed||announcementBuffers.length===9);
  const footer=document.querySelector('.board-footer');
  if(footer)footer.dataset.audioReady=String(running&&!!buffer);
  audioStatus=!running&&ctx?'blocked':callLoadFailed||announcementLoadFailed?'error':!assetsReady?'loading':automaticStart?'auto':'manual';
@@ -143,7 +144,7 @@ function play(prepared){
 }
 function unlockAudio(event){
  if(event?.isTrusted){trustedGesture=true;if(ctx?.state!=='running')automaticStart=false;}
- try{const c=context();if(c.state!=='running')void c.resume().catch(e=>{lastError=String(e.message||e);update()});void preload();void preloadAnnouncements()}catch(e){lastError=String(e.message||e);callLoadFailed=true}
+ try{const c=context();if(c.state!=='running')void c.resume().catch(e=>{lastError=String(e.message||e);update()});void preload()}catch(e){lastError=String(e.message||e);callLoadFailed=true}
  update();
 }
 function mount(){

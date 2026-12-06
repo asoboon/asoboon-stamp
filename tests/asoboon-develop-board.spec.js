@@ -1871,6 +1871,7 @@ test('CALL owns the giant-number stage while Level B stays bounded around its so
 test('Level B specials are loud, local, text-free and fully clean up', async ({ page }) => {
   test.setTimeout(30000);
   await installBoard(page,[payload([{number:'8633',state:'waiting',order:1}])]);
+  await expect(page.locator('#queueGrid .queue-card')).toHaveCount(1);
 
   for(const kind of ['guided','hold','cancel']){
     await page.evaluate(kind=>{
@@ -2008,6 +2009,7 @@ test('CALL takes over the screen with a stable readable signature number', async
 test('HOLD makes the card the local main actor and never mounts a character or giant number', async ({ page }) => {
   test.setTimeout(15000);
   await installBoard(page,[payload([{number:'8636',state:'waiting',order:1}])]);
+  await expect(page.locator('#queueGrid .queue-card')).toHaveCount(1);
   await page.evaluate(()=>{
     const fx=window.ASOBOON_BOARD_EFFECTS;
     fx.setSlowdown(0.35,{persistValue:false});
@@ -2250,6 +2252,7 @@ test('CALL GUIDED HOLD and CANCEL never use POMPON or CHIRU and preserve the rea
 test('face-safe placement, target-aware gaze and CALL edge exits are active behavior', async ({ page }) => {
   test.setTimeout(15000);
   await installBoard(page,[payload([{number:'8640',state:'waiting',order:1}])]);
+  await expect(page.locator('#queueGrid .queue-card')).toHaveCount(1);
   const result=await page.evaluate(async()=>{
     const fx=window.ASOBOON_BOARD_EFFECTS;
     const chars=window.ASOBOON_BOARD_CHARACTER_EVENTS;
