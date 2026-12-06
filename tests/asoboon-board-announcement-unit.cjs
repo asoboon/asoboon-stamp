@@ -24,4 +24,3 @@ v.setAnnouncementContext(true);await flush();tick();assert(v.diagnostics().annou
 assert.equal(v.diagnostics().minGap,30000);assert.equal(v.diagnostics().maxGap,60000);
 console.log('PASS: preload 9, random timer range, gain 1.5, CALL preemption, disable, restart, end cleanup');
 })().catch(e=>{console.error(e);process.exitCode=1});
-
