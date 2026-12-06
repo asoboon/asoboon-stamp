@@ -1893,3 +1893,9 @@ body{
 }
 .fx-special-number.call .fx-call-group::before{content:'お呼び出し中';top:1vh;font-size:clamp(18px,4vw,64px)}
 .fx-special-number.call .fx-call-group::after{content:'受付までお越しいただき、スタッフに番号をお伝えください。';bottom:1vh;font-size:clamp(14px,2.8vw,42px)}
+/* Operator-only status, not a toggle. Text and color both convey readiness. */
+.board-audio-status{display:inline-flex;align-items:center;gap:.35em;white-space:nowrap;font-size:clamp(12px,1.25vw,16px);font-weight:900;letter-spacing:0;color:#c9d5db}
+.board-audio-status::before{content:'';width:.65em;height:.65em;border-radius:50%;background:currentColor;flex:none}
+.board-audio-status[data-state="auto"]{color:#74e5a3}
+.board-audio-status[data-state="manual"]{color:#ffdc80}
+.board-audio-status[data-state="blocked"],.board-audio-status[data-state="error"]{color:#ff9292}

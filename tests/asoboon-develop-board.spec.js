@@ -154,20 +154,20 @@ test('board build marker matches runtime and stale builds are detected without r
   const boardCode=fs.readFileSync('miniapp-v2/develop/board/board.js','utf8');
   const boardCss=fs.readFileSync('miniapp-v2/develop/board/board.css','utf8');
   const indexHtml=fs.readFileSync('miniapp-v2/develop/board/index.html','utf8');
-  expect(buildFile.version).toBe('20261206-voice-volume-v26');
-  expect(boardCode).toContain("const BOARD_BUILD_ID='20261206-voice-volume-v26'");
+  expect(buildFile.version).toBe('20261206-audio-status-v27');
+  expect(boardCode).toContain("const BOARD_BUILD_ID='20261206-audio-status-v27'");
   expect(boardCode).toContain("setInterval(()=>{void checkForBuildUpdate();},BUILD_CHECK_MS)");
-  expect(indexHtml).toContain('board.css?v=49');
+  expect(indexHtml).toContain('board.css?v=50');
   expect(boardCss).toContain('background:var(--sign-green-2);');
   expect(boardCss).toContain('box-shadow:0 6px 16px rgba(37,131,86,.32);');
   expect(indexHtml).toContain('board-animations.js?v=44');
-  expect(indexHtml).toContain('board-call-voice.js?v=7');
+  expect(indexHtml).toContain('board-call-voice.js?v=8');
   expect(indexHtml).toContain('board-source-effects.js?v=20');
   expect(indexHtml).toContain('board-effects-runtime.js?v=22');
   expect(indexHtml).toContain('board-character-events.js?v=25');
   expect(indexHtml).toContain('board-idle-events.js?v=18');
   expect(indexHtml).toContain('board-show.js?v=1');
-  expect(indexHtml).toContain('board.js?v=48');
+  expect(indexHtml).toContain('board.js?v=49');
 
   await page.route('**/miniapp-v2/develop/board/board-build.json*', async route => {
     await route.fulfill({status:200,contentType:'application/json',body:'{"version":"future-build"}'});
@@ -2591,4 +2591,39 @@ test('idle announcements load all clips, preempt on a real CALL, and stop when c
   await expect.poll(async()=> (await voice()).announcementAllowed).toBe(false);
   expect((await voice()).announcementPlaying).toBe(false);
   expect(h.pageErrors).toEqual([]);
+});
+
+
+test('audio status with autoplay blocked by Chrome shows manual permission after interaction',async({playwright},testInfo)=>{
+  const browser=await playwright.chromium.launch({channel:testInfo.project.use.channel,args:['--autoplay-policy=document-user-activation-required']});
+  try{
+    const page=await browser.newPage();
+    await installBoard(page,[payload([])]);
+    const status=page.locator('#boardAudioStatus');
+    await expect(status).toHaveText('音声停止中');
+    await expect(status).toHaveAttribute('data-state','blocked');
+    await expect(page.locator('#callVoiceToggle')).toHaveCount(0);
+    await page.locator('.brand-mark').click();
+    await expect(status).toHaveText('手動許可済み');
+    await expect(status).toHaveAttribute('data-state','manual');
+    expect(await page.evaluate(()=>window.ASOBOON_BOARD_CALL_VOICE.diagnostics().state)).toBe('running');
+    expect(await page.evaluate(()=>window.ASOBOON_BOARD_CALL_VOICE.diagnostics().automaticStart)).toBe(false);
+  }finally{await browser.close()}
+});
+
+test('audio status with autoplay allowed by Chrome verifies automatic playback after reload',async({playwright},testInfo)=>{
+  const browser=await playwright.chromium.launch({channel:testInfo.project.use.channel,args:['--autoplay-policy=no-user-gesture-required']});
+  try{
+    const page=await browser.newPage();
+    await installBoard(page,[payload([])]);
+    const status=page.locator('#boardAudioStatus');
+    await expect(status).toHaveText('自動再生 ON');
+    await expect(status).toHaveAttribute('data-state','auto');
+    expect(await page.evaluate(()=>window.ASOBOON_BOARD_CALL_VOICE.diagnostics().automaticStart)).toBe(true);
+    expect(await page.evaluate(()=>window.ASOBOON_BOARD_CALL_VOICE.diagnostics().state)).toBe('running');
+    await page.reload({waitUntil:'domcontentloaded'});
+    await expect(status).toHaveText('自動再生 ON');
+    expect(await page.evaluate(()=>window.ASOBOON_BOARD_CALL_VOICE.diagnostics().automaticStart)).toBe(true);
+    expect(await page.evaluate(()=>window.ASOBOON_BOARD_CALL_VOICE.diagnostics().gain)).toBe(2);
+  }finally{await browser.close()}
 });

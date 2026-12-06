@@ -3,6 +3,7 @@
 const BASE=new URL('./assets/call-voice/',document.currentScript.src);
 let ctx=null,buffer=null,index=null,loading=null,lastError='',started=0,completed=0;
 let activeSources=[],callFinish=null,output=null;
+let trustedGesture=false,automaticStart=false,audioStatus='loading',callLoadFailed=false,announcementLoadFailed=false;
 const GAIN=2,MIN_GAP=30000,MAX_GAP=60000;
 let announcementBuffers=[],announcementLoading=null,announcementSource=null,announcementAllowed=false,announcementFreshUntil=0,announcementTimer=0,announcementBag=[],lastAnnouncement=-1,announcementPlayed=0,announcementInterrupted=0,callReserved=false;
 function connect(source){
@@ -38,7 +39,8 @@ async function preloadAnnouncements(){
   const responses=await Promise.all(Array.from({length:9},(_,i)=>fetch(new URL('announcements/'+String(i+1).padStart(2,'0')+'.mp3?v=20261206a',BASE))));
   if(responses.some(r=>!r.ok))throw Error('announcement assets unavailable');
   announcementBuffers=await Promise.all(responses.map(async r=>c.decodeAudioData(await r.arrayBuffer())));
- })().catch(e=>{lastError=String(e.message||e);announcementLoading=null;});
+  announcementLoadFailed=false;update();
+ })().catch(e=>{lastError=String(e.message||e);announcementLoading=null;announcementLoadFailed=true;update();});
  return announcementLoading;
 }
 function tickAnnouncement(){
@@ -85,8 +87,17 @@ function plan(value){
  return parts?['chime','prefix',...parts,'suffix','guide','prefix',...parts,'suffix']:null;
 }
 function update(){
+ const running=ctx?.state==='running';
+ if(running&&!trustedGesture&&!window.navigator?.userActivation?.hasBeenActive)automaticStart=true;
+ const assetsReady=!!buffer&&announcementBuffers.length===9;
  const footer=document.querySelector('.board-footer');
- if(footer)footer.dataset.audioReady=String(ctx?.state==='running'&&!!buffer);
+ if(footer)footer.dataset.audioReady=String(running&&!!buffer);
+ audioStatus=!running&&ctx?'blocked':callLoadFailed||announcementLoadFailed?'error':!assetsReady?'loading':automaticStart?'auto':'manual';
+ const indicator=document.getElementById('boardAudioStatus');
+ if(indicator){
+  const labels={auto:'自動再生 ON',manual:'手動許可済み',blocked:'音声停止中',loading:'音声確認中',error:'音声読込エラー'};
+  if(indicator.dataset.state!==audioStatus){indicator.dataset.state=audioStatus;indicator.textContent=labels[audioStatus]}
+ }
 }
 function context(){
  if(!ctx){const C=window.AudioContext||window.webkitAudioContext;if(!C)throw Error('Web Audio unavailable');ctx=new C();ctx.onstatechange=update}
@@ -99,8 +110,8 @@ async function preload(){
   if(!a.ok||!b.ok)throw Error('call voice assets unavailable');
   const map=await a.json();const audio=await c.decodeAudioData(await b.arrayBuffer());
   for(const [key,v] of Object.entries(map))if(!Array.isArray(v)||v.length!==2||!Number.isFinite(v[0])||!(v[1]>0)||v[0]<0||v[0]+v[1]>audio.duration+.05)throw Error('invalid voice segment '+key);
-  index=map;buffer=audio;update();
- })().catch(e=>{lastError=String(e.message||e);loading=null;update()});
+  index=map;buffer=audio;callLoadFailed=false;update();
+ })().catch(e=>{lastError=String(e.message||e);loading=null;callLoadFailed=true;update()});
  return loading;
 }
 function silence(){if(callFinish){const finish=callFinish;callFinish=null;finish(false)}for(const s of activeSources){s.onended=null;try{s.stop()}catch{}try{s.disconnect()}catch{}}activeSources=[]}
@@ -130,21 +141,23 @@ function play(prepared){
   }catch(e){lastError=String(e.message||e);silence();resolve(false)}
  });
 }
-function unlockAudio(){
- try{const c=context();if(c.state!=='running')void c.resume().catch(e=>{lastError=String(e.message||e);update()});void preload()}catch(e){lastError=String(e.message||e)}
+function unlockAudio(event){
+ if(event?.isTrusted){trustedGesture=true;if(ctx?.state!=='running')automaticStart=false;}
+ try{const c=context();if(c.state!=='running')void c.resume().catch(e=>{lastError=String(e.message||e);update()});void preload();void preloadAnnouncements()}catch(e){lastError=String(e.message||e);callLoadFailed=true}
  update();
 }
 function mount(){
  const footer=document.querySelector('.board-footer');
  if(footer){
   const wrap=document.createElement('span');wrap.className='board-call-voice-control';
-  const credit=document.createElement('small');credit.textContent='VOICEVOX:春日部つむぎ';wrap.append(credit);const center=footer.querySelector('.footer-center');(center||footer).append(wrap);
+  const indicator=document.createElement('span');indicator.id='boardAudioStatus';indicator.className='board-audio-status';indicator.setAttribute('role','status');indicator.textContent='音声確認中';
+  const credit=document.createElement('small');credit.textContent='VOICEVOX:春日部つむぎ';wrap.append(indicator,credit);const center=footer.querySelector('.footer-center');(center||footer).append(wrap);
  }
  unlockAudio();
 }
 for(const event of ['pointerdown','pointerup','keydown','touchend'])document.addEventListener(event,unlockAudio,{capture:true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){silence();stopAnnouncement();clearTimeout(announcementTimer)}else {unlockAudio();if(announcementAllowed)delayAnnouncement()}});
 window.addEventListener('pagehide',()=>{silence();stopAnnouncement();clearTimeout(announcementTimer)});
-window.ASOBOON_BOARD_CALL_VOICE=Object.freeze({numberParts,plan,prepare,play,reserveCall,releaseCall,setAnnouncementContext,diagnostics:()=>({enabled:true,ready:!!buffer,state:ctx?.state||'none',started,completed,lastError,gain:GAIN,announcementReady:announcementBuffers.length===9,announcementPlaying:!!announcementSource,announcementPlayed,announcementInterrupted,announcementAllowed,minGap:MIN_GAP,maxGap:MAX_GAP,callReserved})});
+window.ASOBOON_BOARD_CALL_VOICE=Object.freeze({numberParts,plan,prepare,play,reserveCall,releaseCall,setAnnouncementContext,diagnostics:()=>({enabled:true,audioStatus,automaticStart,ready:!!buffer,state:ctx?.state||'none',started,completed,lastError,gain:GAIN,announcementReady:announcementBuffers.length===9,announcementPlaying:!!announcementSource,announcementPlayed,announcementInterrupted,announcementAllowed,minGap:MIN_GAP,maxGap:MAX_GAP,callReserved})});
 mount();
 })();
