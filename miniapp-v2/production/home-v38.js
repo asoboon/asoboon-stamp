@@ -354,16 +354,39 @@ function renderPublicReception(box){
  return true;
 }
 
+/* Tomorrow is a calendar plan only, never an AirWAIT availability claim. */
+const TOMORROW_COPY={
+ ja:['WEB受付','LINE・現地受付','明日7:00〜','明日9:30〜','受付開始前','予定枠です。受付可否・残人数は当日ご確認ください。','明日は休館日です。受付はありません。','明日の営業予定を確認しています。','営業日カレンダーで確認 ↗','すぐ入場','午前の回','14:00から','の回','頃'],
+ en:['WEB tickets','LINE / On-site','Tomorrow 7:00','Tomorrow 9:30','Not open yet','Planned sessions. Check availability on the day.','Closed tomorrow. No reception.','Checking tomorrow’s schedule.','Business calendar ↗','Immediate entry','Morning session','From 14:00',' session',' approx.'],
+ 'zh-CN':['WEB取号','LINE／现场','明天7:00起','明天9:30起','尚未开始','计划场次。当天确认名额和取号状态。','明天休馆，不受理取号。','正在确认明天的营业安排。','营业日历 ↗','立即入场','上午场','14:00起','场','左右'],
+ ko:['WEB 접수','LINE·현장 접수','내일 7:00부터','내일 9:30부터','접수 시작 전','예정 회차입니다. 당일 접수 가능 여부를 확인하세요.','내일 휴관합니다. 접수 없음.','내일 운영 일정을 확인 중입니다.','영업일 달력 ↗','즉시 입장','오전 회차','14:00부터',' 회차','경'],
+ vi:['Vé WEB','LINE / Tại chỗ','Ngày mai 7:00','Ngày mai 9:30','Chưa mở','Lượt dự kiến. Kiểm tra chỗ trống trong ngày.','Ngày mai đóng cửa.','Đang kiểm tra lịch ngày mai.','Lịch hoạt động ↗','Vào ngay','Lượt buổi sáng','Từ 14:00','',' khoảng'],
+ ne:['WEB दर्ता','LINE / स्थलमै','भोलि 7:00','भोलि 9:30','दर्ता सुरु भएको छैन','योजना मात्र। उपलब्धता सोही दिन हेर्नुहोस्।','भोलि बन्द। दर्ता छैन।','भोलिको तालिका जाँच हुँदैछ।','कार्यदिन पात्रो ↗','तुरुन्त प्रवेश','बिहानको पालो','14:00 देखि',' को पालो',' करिब'],
+ kmr:['Tomarkirina WEB','LINE / li cihê','Sibê 7:00','Sibê 9:30','Hê dest pê nekiriye','Demên plankirî. Di rojê de berdestbûnê kontrol bikin.','Sibê girtî ye. Tomarkirin tune.','Bernameya sibê tê kontrolkirin.','Salnameya kar ↗','Ketina yekser','Dora sibehê','Ji 14:00','', ' nêzîkê']
+};
+function tomorrowPlanMarkup(day){
+ const lang=String(window.ASOBOON_I18N?.language||document.documentElement.lang||'ja');
+ const t=TOMORROW_COPY[lang]||TOMORROW_COPY[lang.startsWith('zh')?'zh-CN':'ja'];
+ const profile=O.resolve?.(day,tomorrowISO());
+ const calendar='<p><a class="v38-airwait-link" href="'+esc(assetHref('business-calendar.html'))+'" data-external="1">'+esc(t[8])+'</a></p>';
+ const wrap=html=>'<section id="v617TomorrowPlan" class="v617-tomorrow-plan" data-plan-profile="'+esc(profile?.key||'unknown')+'">'+html+'</section>';
+ if(!profile)return wrap('<p class="v38-slots-note" role="status">'+esc(t[7])+'</p>'+calendar);
+ if(profile.key==='CLOSED')return wrap('<p class="v38-slots-note">'+esc(t[6])+'</p>'+calendar);
+ const web=profile.rounds.some(r=>r.web);
+ const panel=(kind,label,hours)=>'<div class="v616-booking-panel" data-channel="'+kind+'"><div class="v616-booking-head"><strong class="v616-booking-title">'+esc(label)+'</strong><small class="v616-booking-hours">'+esc(hours)+'</small></div></div>';
+ const channels='<section id="v616BookingChannels" class="v616-booking-channels">'+(web?panel('web',t[0],t[2]):'')+panel('line',t[1],t[3])+'</section>';
+ const entry=value=>String(value||'').replace('すぐ入場',t[9]).replace('14:00から',t[11]).replace('頃',t[13]);
+ const title=value=>String(value||'').replace('すぐ入場',t[9]).replace('午前の回',t[10]).replace('14:00から',t[11]).replace('の回',t[12]);
+ const rows=profile.rounds.map(r=>'<div class="v617-plan-row"><strong class="v617-plan-title">'+esc(title(r.title))+'</strong><div class="v617-plan-times">'+
+  (web?'<span data-channel="web">'+esc(r.web?entry(r.web.entry):'—')+'</span>':'')+
+  '<span data-channel="line">'+esc(r.line?entry(r.line.entry):'—')+'</span></div><small class="v617-plan-state">'+esc(t[4])+'</small></div>').join('');
+ return wrap(channels+'<div class="v617-plan-rows" data-dual="'+(web?'true':'false')+'">'+rows+'</div><p class="v617-plan-note">'+esc(t[5])+'</p>');
+}
 function renderSlots(){
  const box=root.querySelector('#v38Slots');if(!box)return;
  if(closingPreview()){
-  const day=tomorrowRule(),name=tomorrowHeading();
-  const title='<h3>'+esc(name)+'の受付予定</h3>';
-  const info=!day?'<p class="v38-slots-note">明日の営業予定を確認しています。予約枠・残人数は未公開です。</p>':
-   day.isClosed?'<p class="v38-slots-note">明日は休館日です。受付はありません。</p>':
-   '<p class="v38-slots-note">'+esc(String(day.businessType||'').replace('土日祝日','土日祝'))+'・10:00〜'+esc(day.closingTime||'—')+'<br>WEB受付（公開枠がある場合）明日7:00〜／LINE受付 明日'+esc(lineReceptionOpenDisplay())+'〜</p>'+
-   '<p class="v38-slots-note">実際に公開される枠と残人数は、明日の受付開始後に表示します。</p>';
-  writeCrowdMarkup(box,title+info+'<p><a class="v38-airwait-link" href="'+esc(assetHref('business-calendar.html'))+'" data-external="1">営業日カレンダーで確認 ↗</a></p>');
+  const name=tomorrowHeading();
+  writeCrowdMarkup(box,'<h3>'+esc(name)+'の受付予定</h3>'+tomorrowPlanMarkup(tomorrowRule()));
   return;
  }
 
@@ -511,5 +534,5 @@ root.addEventListener('click',e=>{
   void fetchCrowd(true,true);
  }
 });
-window.addEventListener('asoboon:v8-home-status',e=>{latest=e.detail||{kind:'sync'};if(currentView()==='home')mount()});window.addEventListener('asoboon:v2-timeguide-updated',()=>{if(currentView()==='home')patchTimeguideShortcut()});window.addEventListener('asoboon:v2-route-rendered',()=>{lastHero='';mount();if(currentView()==='home')void refreshDay(false);else{clearTimeout(crowdPollTimer);crowdPollTimer=0}});window.addEventListener('focus',()=>{if(currentView()==='home')void refreshDay(false)});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&currentView()==='home')void refreshDay(false);else{clearTimeout(crowdPollTimer);crowdPollTimer=0}});mount();if(currentView()==='home')void refreshDay(false);
+window.addEventListener('asoboon:language-changed',()=>{if(currentView()==='home'&&closingPreview())renderSlots()});window.addEventListener('asoboon:v8-home-status',e=>{latest=e.detail||{kind:'sync'};if(currentView()==='home')mount()});window.addEventListener('asoboon:v2-timeguide-updated',()=>{if(currentView()==='home')patchTimeguideShortcut()});window.addEventListener('asoboon:v2-route-rendered',()=>{lastHero='';mount();if(currentView()==='home')void refreshDay(false);else{clearTimeout(crowdPollTimer);crowdPollTimer=0}});window.addEventListener('focus',()=>{if(currentView()==='home')void refreshDay(false)});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&currentView()==='home')void refreshDay(false);else{clearTimeout(crowdPollTimer);crowdPollTimer=0}});mount();if(currentView()==='home')void refreshDay(false);
 })();
