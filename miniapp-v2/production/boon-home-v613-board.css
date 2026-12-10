@@ -897,3 +897,20 @@ html body #app #v615AirwaitAudit{margin:7px 0 12px;padding:8px 10px;border:1px s
 html body #app #v615AirwaitAudit summary{cursor:pointer;font-weight:800;line-height:1.5}
 html body #app #v615AirwaitAudit .v615-audit-line{margin:7px 0;line-height:1.6;overflow-wrap:anywhere}
 html body #app #v615AirwaitAudit .v615-audit-caution{display:block;color:#528C85;line-height:1.4}
+
+
+/* Calendar-owned tomorrow plan: no buttons, quotas, forecast or interactive styling. */
+#v38Slots #v617TomorrowPlan{display:grid;gap:6px;min-width:0}
+#v38Slots #v617TomorrowPlan #v616BookingChannels{margin:0!important}
+#v38Slots .v617-plan-rows{display:grid;gap:0;border:1px solid #E5D6C9;border-radius:9px;background:#FFFFFF}
+#v38Slots .v617-plan-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 9px;padding:7px 9px;color:#392824}
+#v38Slots .v617-plan-row+.v617-plan-row{border-top:1px solid #E5D6C9}
+#v38Slots .v617-plan-title{font-size:14px;line-height:1.3;font-weight:800;overflow-wrap:anywhere}
+#v38Slots .v617-plan-times{display:grid;grid-column:1;grid-row:2;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;color:#376B65;font-size:12px;overflow-wrap:anywhere}
+#v38Slots .v617-plan-times span:before{content:'WEB ';font-size:10px;font-weight:700}
+#v38Slots .v617-plan-times span[data-channel="line"]:before{content:'LINE ';font-size:10px;font-weight:700}
+#v38Slots .v617-plan-state{grid-column:2;grid-row:1/3;color:#785548;font-size:11px;font-weight:500;max-width:100px;overflow-wrap:anywhere;text-align:right}
+#v38Slots .v617-plan-rows[data-dual="false"] .v617-plan-times{display:none}
+#v38Slots .v617-plan-rows[data-dual="false"] .v617-plan-state{grid-row:1}
+#v38Slots .v617-plan-note{margin:0!important;color:#785548;font-size:11px;line-height:1.45}
+@media(max-width:350px){#v38Slots .v617-plan-row{gap:3px 5px;padding:6px}#v38Slots .v617-plan-state{max-width:80px}}
