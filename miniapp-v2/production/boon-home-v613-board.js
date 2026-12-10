@@ -150,7 +150,7 @@ function publicChannel(slot,source,label,{lineActionEnabled=false,previewEnabled
   cell.setAttribute('aria-label',label+'・受付画面を開く');
  }
  cell.appendChild(elem('span','v615-channel-name',
-  label+(slot?.usageDispType==='KeySTORE_RECEPTION_ONLY'?' →':'')));
+  label+(previewEnabled&&slot?.usageDispType==='KeySTORE_RECEPTION_ONLY'?' →':'')));
  const num=publicCount(slot);
  const unit=({ja:'人',en:' people','zh-CN':'人',vi:' người',ne:' जना',ko:'명',kmr:' kes'})[language()]||'人';
  cell.appendChild(elem('strong','v615-channel-count',num===null?'—':num+unit));
@@ -307,30 +307,9 @@ function buildPublicBoard(){
  // Supplementary AirWAIT wait types (e.g. Orange Pass) are deliberately
  // excluded from this HOME display. They never enter the 320-person forecast.
  // Keep unrelated booking and AirWAIT data untouched.
- const audit=elem('details','v615-airwait-audit');audit.id='v615AirwaitAudit';
- const mismatch=readiness.problems.some(x=>['UNEXPECTED_PUBLISHED','WRONG_CHANNEL','NOT_PUBLISHED'].includes(x.reason));
- const title=({ja:'AirWAIT公開設定を確認',en:'Check AirWAIT settings',
- 'zh-CN':'检查AirWAIT设置',ko:'AirWAIT 설정 확인',vi:'Kiểm tra cài đặt AirWAIT',
- ne:'AirWAIT सेटिङ जाँच',kmr:'Mîhengên AirWAIT kontrol bike'})[lang]||'Check AirWAIT settings';
- audit.appendChild(elem('summary','v615-audit-summary',(mismatch?'要確認 · ':'')+title));
- for(const group of profile.rounds){
-  const line=elem('p','v615-audit-line');
-  const parts=[group.title];
-  for(const [channel,meta] of [['WEB',group.web],['LINE_STORE',group.line]]){
-   if(!meta)continue;
-   const open=channel==='WEB'?420:570;
-   const slot=map.get(meta.id);
-   const state=jstMinutes()<open?(channel==='WEB'?'7:00から':'9:30から'):
-    slot?'公開':'未公開';
-   parts.push((channel==='WEB'?'WEB':'LINE')+' '+meta.id+' '+state);
-  }
-  line.textContent=parts.join(' / ');audit.appendChild(line);
- }
- const extras=readiness.problems.filter(x=>['UNEXPECTED_PUBLISHED','WRONG_CHANNEL'].includes(x.reason));
- if(extras.length)audit.appendChild(elem('p','v615-audit-line','別区分・経路の公開を要確認: '+extras.map(x=>x.id).join(', ')));
- audit.appendChild(elem('small','v615-audit-caution','公開表示と受付可否・残人数は異なります。自動変更は行いません。'));
+ // Public board: no staff-only AirWAIT diagnostic or internal IDs in the customer DOM.
  existing?.remove();previousAudit?.remove();slots.insertBefore(board,list);
- slots.insertBefore(audit,list);slots.classList.add('v615-public-ready');
+ slots.classList.add('v615-public-ready');
 }
 function renderRetryState(){
  const intro=document.querySelector('#v58Primary .v58-intro'),flow=document.querySelector('#v58Flow');if(!intro||!flow)return;
