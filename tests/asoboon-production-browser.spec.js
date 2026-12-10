@@ -2242,8 +2242,15 @@ test('Optional language file outage never replaces Japanese reception or stops t
  // Mint Soda now presents three intentional steps before the submit button.
  await expect(page.locator('#boonV4Continue')).toBeVisible();
  await expect(page.locator('#recSubmit')).toBeHidden();
- await page.locator('#recSlots [data-rec-slot]').first().click();
+ await expect(page.locator('#boonV4Continue')).toBeDisabled();
+ await expect(page.locator('#boonV4Continue')).toHaveCSS('background-color','rgb(229, 214, 201)');
+ const firstSlot=page.locator('#recSlots [data-rec-slot]').first();
+ await expect(firstSlot).toHaveAttribute('aria-pressed','false');
+ await firstSlot.click();
+ await expect(firstSlot).toHaveAttribute('aria-pressed','true');
+ await expect(firstSlot).toHaveCSS('background-color','rgb(22, 109, 102)');
  await expect(page.locator('#boonV4Continue')).toBeEnabled();
+ await expect(page.locator('#boonV4Continue')).toHaveCSS('background-color','rgb(43, 174, 170)');
  await page.locator('#boonV4Continue').click();
  await expect(page.locator('.boon-v4-reception')).toHaveAttribute('data-boon-stage','2');
  await page.locator('[data-rec-k="child"][data-rec-d="1"]').first().click();
@@ -5692,12 +5699,8 @@ test('Five profiles: all expected weekend rounds stay visible when AirWAIT publi
  await page.goto(BASE,{waitUntil:'domcontentloaded'});
  const board=page.locator('#v615SessionBoard');
  await expect(board.locator('.v615-session')).toHaveCount(0,{timeout:18000});
- const audit=page.locator('#v615AirwaitAudit');
- await expect(audit).toHaveCount(1);
- await audit.locator('summary').click();
- await expect(audit.locator('.v615-audit-line')).toHaveCount(3);
- await expect(audit).toContainText('0030 未公開');
- await expect(audit).toContainText('0029 未公開');
+ await expect(page.locator('#v615AirwaitAudit')).toHaveCount(0);
+ await expect(page.locator('#v38Slots')).not.toContainText('AirWAIT公開設定を確認');
  await expect(page.locator('#v38Slots a[href*="airwait.jp"]')).toHaveCount(0);
 });
 
