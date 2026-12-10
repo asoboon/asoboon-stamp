@@ -44,6 +44,6 @@ window.ASOBOON_MINT_V51_PREVIEW=true;
   nextCss.href='./miniapp-v2/production/boon-home-v613-board.css?v=05629465fd8e';
   document.head.appendChild(nextCss);
   const next=document.createElement('script');next.async=false;
-  next.src='./miniapp-v2/production/boon-home-v613-board.js?v=708ff9248905';
+  next.src='./miniapp-v2/production/boon-home-v613-board.js?v=4cfe105c833e';
   document.head.appendChild(next);
 })();
