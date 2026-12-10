@@ -5716,3 +5716,68 @@ test('Five profiles: WEB published but LINE not published keeps same parent and 
  await expect(board.locator('.v615-session').first().locator('.v615-forecast-value')).toHaveText('—');
  await expect(board.locator('.v615-channel-action')).toHaveCount(1);
 });
+
+
+// #233 release gate: viewport-level usability, not just presence in the DOM.
+// Real LINE/AirWAIT actions are intercepted by installCertifiedProduction.
+for (const size of [{width:390,height:844},{width:375,height:667},{width:320,height:568}]) {
+ test('UX #233: three-step reception viewport and control states '+size.width+'x'+size.height,async({page},testInfo)=>{
+  await page.setViewportSize(size);
+  await installCertifiedProduction(page);
+  await page.goto(new URL('../../home.html?view=reception',BASE).href,{waitUntil:'domcontentloaded'});
+  const wizard=page.locator('.boon-v4-reception'),next=page.locator('#boonV4Continue');
+  const slot=page.locator('#recSlots [data-rec-slot]').first();
+  const submit=page.locator('#recSubmit');
+  const metrics=[];
+  const measure=async(stage,selector)=>{
+   await page.evaluate(()=>{document.documentElement.style.scrollBehavior='auto';window.scrollTo(0,0)});
+   const button=page.locator(selector);
+   await expect(button).toBeVisible();
+   const m=await button.evaluate(el=>{
+    const r=el.getBoundingClientRect();
+    const cx=r.left+r.width/2,cy=r.top+r.height/2;
+    const at=document.elementFromPoint(cx,cy);
+    return {viewport:innerHeight,documentHeight:document.documentElement.scrollHeight,scrollWidth:document.documentElement.scrollWidth,
+     top:r.top,bottom:r.bottom,height:r.height,hit:!!at&&(at===el||el.contains(at))};
+   });
+   metrics.push({stage,...m});
+   await testInfo.attach('reception-step-'+stage,{body:await page.screenshot({animations:'disabled'}),contentType:'image/png'});
+   expect.soft(m.scrollWidth,'no horizontal clipping at stage '+stage).toBeLessThanOrEqual(size.width+1);
+   expect.soft(m.height,'primary target at stage '+stage).toBeGreaterThanOrEqual(44);
+   // Small legacy phones can scroll; standard sizes should not need to.
+   if(size.width>=375){
+    expect.soft(m.top,'primary control above fold at stage '+stage).toBeGreaterThanOrEqual(0);
+    expect.soft(m.bottom,'primary control below fold at stage '+stage).toBeLessThanOrEqual(size.height+1);
+    expect.soft(m.hit,'primary control occluded at stage '+stage).toBeTruthy();
+   }
+  };
+  await expect(wizard).toHaveAttribute('data-boon-stage','1');
+  await expect(slot).toBeVisible();
+  await expect(next).toBeDisabled();
+  await expect(next).toHaveCSS('background-color','rgb(229, 214, 201)');
+  await slot.click();
+  await expect(slot).toHaveAttribute('aria-pressed','true');
+  await expect(slot).toHaveCSS('background-color','rgb(22, 109, 102)');
+  await expect(next).toBeEnabled();
+  await expect(next).toHaveCSS('background-color','rgb(43, 174, 170)');
+  await measure(1,'#boonV4Continue');
+  await next.click();
+  await expect(wizard).toHaveAttribute('data-boon-stage','2');
+  const add=page.locator('[data-rec-k="child"][data-rec-d="1"]').first();
+  await expect(add).toBeEnabled();
+  expect.soft(await add.evaluate(el=>Math.min(el.getBoundingClientRect().width,el.getBoundingClientRect().height))).toBeGreaterThanOrEqual(44);
+  await add.click();
+  await expect(next).toBeEnabled();
+  await measure(2,'#boonV4Continue');
+  await next.click();
+  await expect(wizard).toHaveAttribute('data-boon-stage','3');
+  await expect(page.locator('#recDisclaimerTitle')).toBeVisible();
+  await expect(page.locator('#recAgree')).not.toBeChecked();
+  await expect(submit).toBeDisabled();
+  await expect(submit).toHaveCSS('background-color','rgb(229, 214, 201)');
+  await measure(3,'#recSubmit');
+  // Do not submit, even against the simulated API.
+  console.log('UX233_VIEWPORT '+size.width+'x'+size.height+' '+JSON.stringify(metrics));
+  await testInfo.attach('viewport-metrics',{body:JSON.stringify(metrics,null,2),contentType:'application/json'});
+ });
+}
