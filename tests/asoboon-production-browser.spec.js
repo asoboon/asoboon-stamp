@@ -3474,14 +3474,16 @@ test('2026-11-10 official reception keeps only its existing three-step wizard',a
 test('2026-11-10 timeguide checks actual calendar day after 19:00 cutoff, not tomorrow',async({page})=>{
  await installProduction(page,{clockIso:'2026-11-10T13:15:00.000Z'});
  const requested=[];
+ // This regression must not depend on the live Apps Script fallback.
+ await page.route(url=>url.hostname==='script.google.com'&&url.pathname.includes('/AKfycbwxuGMi8rxbD9RkNPSLc3VE6w2F3xcUQh8TS8UpMRAIiCCN5wUhUG05smSkMZFZ_1OVNw/'),route=>route.abort());
  await page.route(GATEWAY+'**',route=>{
   const u=new URL(route.request().url()),action=u.searchParams.get('action');
   if(action!=='businessDay')return route.fallback();
   const date=u.searchParams.get('date');requested.push(date);
   const closed=date==='2026-11-10';
   return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({
-    ok:true,operationalDate:date,calendarDate:date,businessType:closed?'休館日':'平日',
-    isClosed:closed,closingTime:closed?'00:00':'17:00',durationMinutes:0,durationLabel:'無制限'
+    ok:true,operationalDate:date,calendarDate:date,businessType:closed?'休館':'平日',
+    isClosed:closed,closingTime:closed?null:'17:00',durationMinutes:closed?null:0,durationLabel:closed?'休館日':'時間制限なし'
   })});
  });
  await page.goto(BASE+'?view=timeguide',{waitUntil:'domcontentloaded'});
