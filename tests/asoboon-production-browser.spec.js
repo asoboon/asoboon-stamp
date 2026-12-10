@@ -3474,14 +3474,16 @@ test('2026-11-10 official reception keeps only its existing three-step wizard',a
 test('2026-11-10 timeguide checks actual calendar day after 19:00 cutoff, not tomorrow',async({page})=>{
  await installProduction(page,{clockIso:'2026-11-10T13:15:00.000Z'});
  const requested=[];
+ // This regression must not depend on the live Apps Script fallback.
+ await page.route(url=>url.hostname==='script.google.com'&&url.pathname.includes('/AKfycbwxuGMi8rxbD9RkNPSLc3VE6w2F3xcUQh8TS8UpMRAIiCCN5wUhUG05smSkMZFZ_1OVNw/'),route=>route.abort());
  await page.route(GATEWAY+'**',route=>{
   const u=new URL(route.request().url()),action=u.searchParams.get('action');
   if(action!=='businessDay')return route.fallback();
   const date=u.searchParams.get('date');requested.push(date);
   const closed=date==='2026-11-10';
   return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({
-    ok:true,operationalDate:date,calendarDate:date,businessType:closed?'休館日':'平日',
-    isClosed:closed,closingTime:closed?'00:00':'17:00',durationMinutes:0,durationLabel:'無制限'
+    ok:true,operationalDate:date,calendarDate:date,businessType:closed?'休館':'平日',
+    isClosed:closed,closingTime:closed?null:'17:00',durationMinutes:closed?null:0,durationLabel:closed?'休館日':'時間制限なし'
   })});
  });
  await page.goto(BASE+'?view=timeguide',{waitUntil:'domcontentloaded'});
@@ -5205,6 +5207,11 @@ test('HOME preserves independent LINE and crowd access when only WEB is publicly
 
 test('HOME keeps LINE access read-only after closing while preserving crowd-status heading',async({page})=>{
  await installProduction(page,{clockIso:'2026-10-03T09:10:00.000Z'}); // 18:10 JST
+ await page.route(GATEWAY+'**',route=>{
+  const u=new URL(route.request().url());if(u.searchParams.get('action')!=='businessDay')return route.fallback();
+  const date=u.searchParams.get('date');
+  return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,operationalDate:date,calendarDate:date,businessType:'土日祝日'})});
+ });
  await page.goto(BASE,{waitUntil:'domcontentloaded'});
  await expect(page.locator('#v38Hero')).toHaveClass(/ended|tomorrow|closed/,{timeout:16000});
  await expect(page.locator('#v615EssentialCrowd')).toHaveCount(0);
@@ -5795,5 +5802,41 @@ for (const size of [{width:390,height:844},{width:375,height:667},{width:320,hei
   // Do not submit, even against the simulated API.
   console.log('UX233_VIEWPORT '+size.width+'x'+size.height+' '+JSON.stringify(metrics));
   await testInfo.attach('viewport-metrics',{body:JSON.stringify(metrics,null,2),contentType:'application/json'});
+ });
+}
+
+
+// Tomorrow's admission plan is derived only from the authoritative calendar;
+// today's live quota, booking links and internal waitType IDs cannot leak.
+for(const sample of [
+ {at:'2026-12-10T08:10:00.000Z',date:'2026-12-11',today:'平日',type:'平日',key:'WEEKDAY_OTHER',web:false,titles:['すぐ入場','14:00から']},
+ {at:'2026-12-13T09:10:00.000Z',date:'2026-12-14',today:'土日祝日',type:'平日',key:'WEEKDAY_MONDAY',web:true,titles:['午前の回','14:00の回']},
+ {at:'2026-12-17T08:10:00.000Z',date:'2026-12-18',today:'平日',type:'平日特定日',key:'SPECIAL_WEEKDAY',web:true,titles:['10:00の回','13:30の回']},
+ {at:'2026-12-11T08:10:00.000Z',date:'2026-12-12',today:'平日',type:'土日祝日',key:'WEEKEND_HOLIDAY',web:true,titles:['10:00の回','12:30の回','15:00の回']},
+ {at:'2026-12-14T08:10:00.000Z',date:'2026-12-15',today:'平日',type:'休館',key:'CLOSED',web:false,titles:[]},
+]){
+ test('Tomorrow calendar plan '+sample.key,async({page})=>{
+  await installProduction(page,{clockIso:sample.at});
+  await page.route(GATEWAY+'**',route=>{
+   const u=new URL(route.request().url());
+   if(u.searchParams.get('action')!=='businessDay')return route.fallback();
+   const date=u.searchParams.get('date'),businessType=date===sample.date?sample.type:sample.today;
+   return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,operationalDate:date,calendarDate:date,businessType})});
+  });
+  await page.goto(BASE,{waitUntil:'domcontentloaded'});
+  const slots=page.locator('#v38Slots'),plan=slots.locator('#v617TomorrowPlan');
+  await expect(plan).toHaveAttribute('data-plan-profile',sample.key,{timeout:15000});
+  await expect(plan.locator('.v617-plan-title')).toHaveText(sample.titles);
+  await expect(slots.locator('#v616BookingChannels [data-channel="web"]')).toHaveCount(sample.web?1:0);
+  await expect(slots.locator('#v616BookingChannels [data-channel="line"]')).toHaveCount(sample.titles.length?1:0);
+  await expect(slots.locator('#v616BookingChannels')).toHaveCount(sample.titles.length?1:0);
+  await expect(slots.locator('.v615-session,.v38-crowd-card,.v615-forecast-value,button,a[href*="airwait.jp"],[data-v7-view="reception"]')).toHaveCount(0);
+  await expect(slots).not.toContainText(/残り\s*\d+人|\b00(?:23|25|24|27|29|30|31|32|33|34|35|36|37|38)\b/);
+  if(sample.key==='WEEKDAY_OTHER')await expect(slots).not.toContainText('WEB受付');
+  if(sample.key==='CLOSED')await expect(plan).toContainText('明日は休館日です');
+  for(const width of [320,375,390,430]){
+   await page.setViewportSize({width,height:844});
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
+  }
  });
 }
