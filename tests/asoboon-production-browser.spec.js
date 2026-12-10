@@ -5776,6 +5776,22 @@ for (const size of [{width:390,height:844},{width:375,height:667},{width:320,hei
   await expect(submit).toBeDisabled();
   await expect(submit).toHaveCSS('background-color','rgb(229, 214, 201)');
   await measure(3,'#recSubmit');
+  // The dock must not bury the terms or checkbox; the last content must remain
+  // reachable above it, and consent must control the original native button.
+  await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+  const consent=page.locator('#recAgree');
+  const access=await consent.evaluate(el=>{
+   const r=el.getBoundingClientRect(), dock=document.querySelector('#boonV4Nav').getBoundingClientRect();
+   const at=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+   return {bottom:r.bottom,dockTop:dock.top,hit:at===el||!!el.closest('label')?.contains(at)};
+  });
+  expect.soft(access.bottom,'consent reachable above dock').toBeLessThanOrEqual(access.dockTop);
+  expect.soft(access.hit,'consent not occluded').toBeTruthy();
+  await consent.check();
+  await expect(submit).toBeEnabled();
+  await expect(submit).toHaveCSS('background-color','rgb(43, 174, 170)');
+  await consent.uncheck();
+  await expect(submit).toBeDisabled();
   // Do not submit, even against the simulated API.
   console.log('UX233_VIEWPORT '+size.width+'x'+size.height+' '+JSON.stringify(metrics));
   await testInfo.attach('viewport-metrics',{body:JSON.stringify(metrics,null,2),contentType:'application/json'});
