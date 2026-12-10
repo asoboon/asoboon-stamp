@@ -941,15 +941,12 @@ function renderPublicReception(box){
 function renderSlots(){
  const box=root.querySelector('#v38Slots');if(!box)return;
  if(closingPreview()){
-  const day=tomorrowRule(),name=tomorrowHeading();
-  const title='<h3>'+esc(name)+'の受付予定</h3>';
-  const info=!day?'<p class="v38-slots-note">明日の営業予定を確認しています。予約枠・残人数は未公開です。</p>':
-   day.isClosed?'<p class="v38-slots-note">明日は休館日です。受付はありません。</p>':
-   '<p class="v38-slots-note">'+esc(String(day.businessType||'').replace('土日祝日','土日祝'))+'・10:00〜'+esc(day.closingTime||'—')+'<br>WEB受付（公開枠がある場合）明日7:00〜／LINE受付 明日'+esc(lineReceptionOpenDisplay())+'〜</p>'+
-   '<p class="v38-slots-note">実際に公開される枠と残人数は、明日の受付開始後に表示します。</p>';
-  writeCrowdMarkup(box,title+info+'<p><a class="v38-airwait-link" href="'+esc(assetHref('business-calendar.html'))+'" data-external="1">営業日カレンダーで確認 ↗</a></p>');
+  const date=tomorrowISO(),day=tomorrowRule(),profile=O.resolve?.(day,date);
+  window.ASOBOON_TOMORROW_PLAN={date,day};
+  writeCrowdMarkup(box,'<h3>'+esc(tomorrowHeading())+'の受付予定</h3><section id="v617TomorrowPlan" data-plan-source="'+esc(profile?.key||'unknown')+'"><p class="v38-slots-note">'+(profile?.key==='CLOSED'?'明日は休館日です。受付はありません。':'明日の営業予定を確認しています。')+'</p></section>');
   return;
  }
+ window.ASOBOON_TOMORROW_PLAN=null;
 
  if(renderPublicReception(box))return;
  const business=businessForBoard();
