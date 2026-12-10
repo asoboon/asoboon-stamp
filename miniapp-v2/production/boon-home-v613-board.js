@@ -394,6 +394,8 @@ function renderBookingChannels(){
   window.ASOBOON_VERIFIED_ONSITE_AVAILABLE=lineAvailable;
   window.ASOBOON_V38_REFRESH_AVAILABILITY?.();
  }
+ // Tomorrow is rendered by the calendar-owned static plan; never append today's channels.
+ if(previewTomorrow||host.querySelector('#v617TomorrowPlan'))return;
  const lang=language(),words=({
   ja:['WEB受付','LINE・現地受付','7:00〜','9:30〜'],
   en:['WEB tickets','LINE / On-site','From 7:00','From 9:30'],
