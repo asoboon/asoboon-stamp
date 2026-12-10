@@ -66,7 +66,7 @@ function makeWizard(page){
  var nav=page.querySelector('#boonV4Nav');
  if(!nav){
   nav=create('div','boon-v4-actionbar');nav.id='boonV4Nav';
-  nav.innerHTML='<button type="button" id="boonV4Continue" class="boon-v4-primary">次へ</button><button type="button" id="boonV4Back" class="boon-v4-secondary">前の画面へ戻る</button>';
+  nav.innerHTML='<button type="button" id="boonV4Back" class="boon-v4-secondary">前の画面へ戻る</button><button type="button" id="boonV4Continue" class="boon-v4-primary">次へ</button>';
   page.querySelector('.rec-wrap').appendChild(nav);
   var hint=create('p','boon-v51-hint');
   hint.id='boonV51ActionHint';hint.setAttribute('aria-live','polite');
@@ -80,7 +80,37 @@ function makeWizard(page){
    if(step>1&&step<4){step--;updateWizard(page);window.scrollTo({top:0,behavior:'smooth'});}
   });
  }
+ // #233: relocate the actual native button, preserving its identity, listener,
+ // disabled state and all original submission logic. Never clone a submit action.
+ var submit=$('recSubmit');
+ if(document.body.dataset.environment==='production'&&submit&&submit.parentNode!==nav)nav.appendChild(submit);
  updateWizard(page);
+ syncReceptionDock(page,nav);
+}
+var dockObserver=null,dockPage=null,dockBottomNav=null;
+function clearReceptionDock(){
+ if(dockObserver)dockObserver.disconnect();
+ dockObserver=null;dockPage=null;dockBottomNav=null;
+}
+function syncReceptionDock(page,nav){
+ if(document.body.dataset.environment!=='production')return;
+ var bottomNav=root.querySelector(':scope > .cm-bottom-nav');
+ var update=function(){
+  if(!page.isConnected)return;
+  var bottom=bottomNav?.getBoundingClientRect();
+  var bar=nav.getBoundingClientRect();
+  if(bottom&&bottom.height>0)page.style.setProperty('--boon-dock-bottom',Math.ceil(bottom.height+10)+'px');
+  else page.style.setProperty('--boon-dock-bottom','calc(12px + env(safe-area-inset-bottom,0px))');
+  if(bar.height>0)page.style.setProperty('--boon-dock-height',Math.ceil(bar.height)+'px');
+ };
+ if(dockPage!==page||dockBottomNav!==bottomNav){
+  clearReceptionDock();dockPage=page;dockBottomNav=bottomNav;
+  if(typeof ResizeObserver==='function'){
+   dockObserver=new ResizeObserver(update);dockObserver.observe(nav);
+   if(bottomNav)dockObserver.observe(bottomNav);
+  }
+ }
+ update();
 }
 function updateWizard(page){
  if(!page||!page.isConnected)return;
@@ -327,7 +357,7 @@ function updateCallstatus(){
 function run(){
  scheduled=false;
  var v=view();
- if(v!==currentView){currentView=v;receptionPage=null;step=1;document.body.dataset.boonView=v;}
+ if(v!==currentView){clearReceptionDock();currentView=v;receptionPage=null;step=1;document.body.dataset.boonView=v;}
  if(v==='home')styleHome();
  if(v==='reception')makeWizard(root.querySelector('.page-card'));
  if(v==='callstatus')updateCallstatus();
