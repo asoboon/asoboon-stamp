@@ -570,3 +570,16 @@ html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-activ
   grid-column:1!important;grid-row:2!important;grid-template-columns:44px minmax(32px,1fr) 44px!important;width:100%!important;
  }
 }
+
+
+/* #233 regression: preserve the existing <132px HOME card limit with
+   breathing room; only remove redundant vertical spacing, not the 44px targets. */
+html.boon-v4.boon-v5-mint body[data-environment="production"].v38-home-active #app #v615SessionBoard .v615-session{
+ padding-block:3px!important;
+}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v38-home-active #app #v615SessionBoard .v615-channel{
+ padding-block:2px!important;gap:1px!important;
+}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v38-home-active #app #v615SessionBoard .v615-channel-time{
+ margin-block:1px!important;
+}
