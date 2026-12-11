@@ -1016,8 +1016,9 @@ test('Cocoa ice-cream HOME header has legible melted wordmark and unobstructed l
    const dayZone=document.querySelector('#v58DayZone');
    const sprinkles=dayZone?getComputedStyle(dayZone,'::after'):null;
    return {
-    background:getComputedStyle(head).backgroundImage,
-    plaque:getComputedStyle(brand).backgroundImage,
+    background:getComputedStyle(head).backgroundColor,
+    decoration:getComputedStyle(head).backgroundImage,
+    plaque:getComputedStyle(brand).backgroundColor,
     text:getComputedStyle(logo).color,
     drips:ice.content!=='none'&&ice.position==='absolute',
     sprinkles:!!sprinkles&&sprinkles.content!=='none'&&sprinkles.position==='absolute',
@@ -1030,11 +1031,11 @@ test('Cocoa ice-cream HOME header has legible melted wordmark and unobstructed l
    };
   });
   expect(visuals,JSON.stringify(visuals)).toMatchObject({
-   drips:true,headerInside:true,pickerInside:true,noControlCollision:true,callNav:1
+   drips:false,sprinkles:false,headerInside:true,pickerInside:true,noControlCollision:true,callNav:1
   });
-  expect(visuals.background).toContain('radial-gradient');
-  expect(visuals.background).toContain('rgb(57, 40, 36)');
-  expect(visuals.plaque).toContain('linear-gradient');
+  expect(visuals.decoration).toBe('none');
+  expect(visuals.background).toBe('rgb(57, 40, 36)');
+  expect(visuals.plaque).toBe('rgb(255, 255, 255)');
   expect(['rgb(57, 40, 36)','rgb(86, 59, 50)']).toContain(visuals.text);
   expect(visuals.scrollWidth).toBeLessThanOrEqual(width+1);
  }
@@ -4049,7 +4050,7 @@ test('2026-11-11 verified missing receipt pauses polling and keeps manual retry 
 });
 
 for(const width of [320,390,430]){
- test('2026-11-11 cocoa-chip chocolate header and footer stay visible at '+width+'px',async({page})=>{
+ test('Readability-first flat header and footer stay visible at '+width+'px',async({page})=>{
   await installProduction(page);
   await page.setViewportSize({width,height:844});
   await page.goto(BASE,{waitUntil:'domcontentloaded'});
@@ -4059,15 +4060,15 @@ for(const width of [320,390,430]){
    const header=getComputedStyle(document.querySelector('#app .topbar'));
    const nav=getComputedStyle(document.querySelector('#app>.cm-bottom-nav'));
    const current=document.querySelector('#app>.cm-bottom-nav .cm-nav-tab.is-current');
-   return {header:header.backgroundImage,footer:nav.backgroundImage,
+   return {header:header.backgroundImage,footer:nav.backgroundImage,headerColor:header.backgroundColor,footerColor:nav.backgroundColor,
     tab:getComputedStyle(current).backgroundImage,
     tabHeight:current.getBoundingClientRect().height,
     overflow:document.documentElement.scrollWidth-innerWidth};
   });
-  expect(css.header).toContain('radial-gradient');
-  expect(css.header).toContain('linear-gradient');
-  expect(css.footer).toContain('radial-gradient');
-  expect(css.footer).toContain('linear-gradient');
+  expect(css.header).toBe('none');
+  expect(css.headerColor).toBe('rgb(57, 40, 36)');
+  expect(css.footer).toBe('none');
+  expect(css.footerColor).toBe('rgb(255, 255, 255)');
   expect(css.tab==='none'||css.tab.includes('linear-gradient')).toBe(true);
   expect(css.tabHeight).toBeGreaterThanOrEqual(44);
   expect(css.overflow).toBeLessThanOrEqual(1);
@@ -4341,7 +4342,7 @@ test('2026-11-12 chocolate-mint palette stays free of saturated orange across HO
 });
 
 
-test('Live visual QA: chocolate opening ribbon and legible guide at four mobile widths', async ({page})=>{
+test('Readability-first white operating-hours card and legible guide at four mobile widths', async ({page})=>{
  await installProduction(page);
  const site=new URL('../../',BASE).href;
  await page.addInitScript(site=>{
@@ -4355,17 +4356,17 @@ test('Live visual QA: chocolate opening ribbon and legible guide at four mobile 
   await page.setViewportSize({width,height:844});
   await expect.poll(async()=>page.evaluate(()=>{
    const e=document.querySelector('#v58DayZone'),label=e?.querySelector('.v58-section-title');
-   return {dark:!!e&&getComputedStyle(e).backgroundImage.includes('rgb(37, 28, 26)'),
-    legible:!!label&&getComputedStyle(label).color==='rgb(255, 249, 241)',
+   return {white:!!e&&getComputedStyle(e).backgroundColor==='rgb(255, 255, 255)',
+    legible:!!label&&getComputedStyle(label).color==='rgb(57, 40, 36)',
     overflow:document.documentElement.scrollWidth>innerWidth+1};
-  }),{timeout:12000}).toMatchObject({dark:true,legible:true,overflow:false});
+  }),{timeout:12000}).toMatchObject({white:true,legible:true,overflow:false});
  }
  await page.locator('#app>.cm-bottom-nav [data-v7-view="guide"]').click();
  const second=page.locator('.cm-hub-list>.cm-hub-row:nth-child(2)');
  await expect(second).toBeVisible();
- const guide=await second.evaluate(e=>({bg:getComputedStyle(e).backgroundImage,fg:getComputedStyle(e.querySelector('strong')).color}));
- expect(guide.bg).toContain('rgb(57, 40, 36)');
- expect(guide.fg).toBe('rgb(255, 249, 241)');
+ const guide=await second.evaluate(e=>({bg:getComputedStyle(e).backgroundColor,fg:getComputedStyle(e.querySelector('strong')).color}));
+ expect(guide.bg).toBe('rgb(255, 255, 255)');
+ expect(guide.fg).toBe('rgb(57, 40, 36)');
 });
 
 test('Globe Language picker is identifiable to foreign-language visitors at five widths',async({page})=>{
@@ -5779,6 +5780,9 @@ for (const size of [{width:390,height:844},{width:375,height:667},{width:320,hei
   await next.click();
   await expect(wizard).toHaveAttribute('data-boon-stage','3');
   await expect(page.locator('#recDisclaimerTitle')).toBeVisible();
+  await expect(page.locator('.rec-disclaimer p')).toHaveCSS('font-size','14px');
+  await expect(page.locator('.rec-disclaimer p')).toHaveCSS('color','rgb(57, 40, 36)');
+  await expect(page.locator('.rec-summary')).toHaveCSS('background-color','rgb(255, 255, 255)');
   await expect(page.locator('#recAgree')).not.toBeChecked();
   await expect(submit).toBeDisabled();
   await expect(submit).toHaveCSS('background-color','rgb(229, 214, 201)');

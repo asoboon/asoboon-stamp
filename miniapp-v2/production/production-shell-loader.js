@@ -29,7 +29,7 @@ window.ASOBOON_MINT_V51_PREVIEW=true;
   document.head.appendChild(css);
   // Deprecated passion-orange theme removed: all routes use the chocolate-mint palette.
   const theme=document.createElement('script');theme.async=false;
-  theme.src='./miniapp-v2/production/boon-mint-v51-preview.js?v=9ec3f478b00e';
+  theme.src='./miniapp-v2/production/boon-mint-v51-preview.js?v=a0cad31427f7';
   document.head.appendChild(theme);
   // v5.6: structural HOME redesign. Existing native DOM/API controls are moved,
   // not recreated; reception rules, real-time data and LINE handlers stay native.

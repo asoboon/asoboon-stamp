@@ -131,6 +131,8 @@ function updateWizard(page){
   intro.innerHTML='<strong>'+message[1]+'</strong>';
  }
  page.querySelectorAll('#recSlots .rec-slot').forEach(function(btn){
+  var title=btn.querySelector('.rec-slot-main strong'),sub=btn.querySelector('.rec-slot-main small');
+  if(title&&sub){var duplicate=title.textContent.trim()===sub.textContent.trim();if(sub.hidden!==duplicate)sub.hidden=duplicate;}
   var pressed=btn.classList.contains('active')?'true':'false';
   if(btn.getAttribute('aria-pressed')!==pressed)btn.setAttribute('aria-pressed',pressed);
  });

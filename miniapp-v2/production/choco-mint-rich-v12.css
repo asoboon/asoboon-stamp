@@ -645,3 +645,74 @@ html.boon-v4.boon-v5-mint body[data-environment="production"].v7-callstatus-acti
 html.boon-v4.boon-v5-mint body[data-environment="production"].v7-callstatus-active #app #boonV4CallHero #csForecast .cs-forecast-main strong{font-size:32px!important}
 html.boon-v4.boon-v5-mint body[data-environment="production"].v7-callstatus-active #app #boonV4CallHero #csForecast .cs-forecast-flow{margin:5px 0!important}
 html.boon-v4.boon-v5-mint body[data-environment="production"].v7-callstatus-active #app #boonV4CallHero #csForecast .cs-forecast-note{margin:4px 0 0!important}
+
+
+/* #236 readability-first: retain the approved palette, but use color to signal
+   action, not to decorate every surface. No data or booking state changes. */
+html.boon-v4.boon-v5-mint body[data-environment="production"]:not(.v7-callstatus-active),
+html.boon-v4.boon-v5-mint body[data-environment="production"]:not(.v7-callstatus-active) #app.app{
+ background:#FFF9F1!important;color:#392824!important;
+}
+html.boon-v4.boon-v5-mint body[data-environment="production"]:not(.v7-callstatus-active) #app .topbar{
+ background:#392824!important;border-bottom:2px solid #67CEBB!important;border-radius:0!important;box-shadow:none!important;
+}
+html.boon-v4.boon-v5-mint body[data-environment="production"] #app .topbar .brand{
+ background:#FFFFFF!important;border:1px solid #E5D6C9!important;border-radius:9px!important;box-shadow:none!important;
+}
+html.boon-v4.boon-v5-mint body[data-environment="production"] #app .topbar::before,
+html.boon-v4.boon-v5-mint body[data-environment="production"] #app .topbar::after,
+html.boon-v4.boon-v5-mint body[data-environment="production"] #app .topbar .brand::before,
+html.boon-v4.boon-v5-mint body[data-environment="production"] #app .topbar .brand strong::after{content:none!important;display:none!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"] #app .topbar .brand strong{text-shadow:none!important;letter-spacing:-.025em!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"]:not(.v7-callstatus-active) #app>.cm-bottom-nav{
+ background:#FFFFFF!important;border-top:1px solid #C9AC99!important;box-shadow:none!important;border-radius:0!important;
+}
+html.boon-v4.boon-v5-mint body[data-environment="production"]:not(.v7-callstatus-active) #app>.cm-bottom-nav .cm-nav-tab:not(.is-current),
+html.boon-v4.boon-v5-mint body[data-environment="production"]:not(.v7-callstatus-active) #app>.cm-bottom-nav .cm-nav-tab:not(.is-current) :is(span,b,strong){color:#392824!important;background:transparent!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"]:not(.v7-callstatus-active) #app>.cm-bottom-nav .cm-nav-tab.is-current{
+ background:#D2F3E7!important;color:#163D3A!important;border:1px solid #166D66!important;border-radius:10px!important;box-shadow:none!important;
+}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v38-home-active #app #v58Flow > #v58DayZone{
+ background:#FFFFFF!important;border:1px solid #E5D6C9!important;border-radius:10px!important;box-shadow:none!important;color:#392824!important;
+}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v38-home-active #app #v58Flow #v58DayZone :is(.v58-section-title,.v58-section-summary,#v38Today,span,small,strong,b,svg){color:#392824!important;text-shadow:none!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v38-home-active #app #v58Flow #v58DayZone #v38Today > span:last-of-type strong{background:#D2F3E7!important;color:#163D3A!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v38-home-active #app #v58DayZone::after{content:none!important;display:none!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v38-home-active #app :is(#v58SessionsZone,#v58TimerZone,#v59SlotsFold){background:#FFFFFF!important;border:1px solid #E5D6C9!important;box-shadow:none!important;border-radius:10px!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v38-home-active #app :is(#v58SessionsZone,#v58TimerZone) :is(.v58-section-title,.v58-section-summary){color:#392824!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v38-home-active #app #v58Flow #v58Primary{box-shadow:none!important;border-radius:10px!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v38-home-active #app #v58Flow:is([data-state="open"],[data-state="none"],[data-state="default"]) #v58Primary{background:transparent!important;border:0!important;padding:0!important;min-height:0!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v38-home-active #app #v615SessionBoard .v615-channel[role="button"]{background:#FFFFFF!important;border:0!important;box-shadow:none!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v38-home-active #app #v615SessionBoard :is(a[href],button:not(:disabled)).v615-channel-action{background:#D2F3E7!important;border:1px solid #166D66!important;box-shadow:none!important;color:#163D3A!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v38-home-active #app #v615SessionBoard :is(.v615-channel-name,.v615-channel-time,.v615-forecast-label){color:#563B32!important;font-size:12px!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v38-home-active #app #v615SessionBoard .v615-channel-count{color:#392824!important;font-size:20px!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v38-home-active #app #v59CalendarLinks>.v38-calendar-section .v38-calendar-card,
+html.boon-v4.boon-v5-mint body[data-environment="production"].v38-home-active #app :is(.v38-access-card,.v38-timeguide-cta){background:#FFFFFF!important;border:1px solid #C9AC99!important;box-shadow:none!important;border-radius:10px!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v38-home-active #app #v59CalendarLinks>.v38-calendar-section .v38-calendar-card :is(strong,small,span,em),
+html.boon-v4.boon-v5-mint body[data-environment="production"].v38-home-active #app .v38-access-card :is(strong,small,span,em){color:#392824!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v38-home-active #app .v38-access-card .v38-calendar-icon{background:#D2F3E7!important;color:#166D66!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception{background:#FFFFFF!important;box-shadow:none!important;border:1px solid #E5D6C9!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .page-head.orange{background:#FFFFFF!important;border-bottom:1px solid #E5D6C9!important;box-shadow:none!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .page-head.orange h2{color:#392824!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception :is(#recRemainingInfo,.rec-remaining-caution,.boon-v4-age-note,.v26-infant-note,.v26-infant-note span,.v26-infant-note strong,.rec-summary .rec-line,.rec-disclaimer p,.rec-disclaimer li){color:#392824!important;font-size:14px!important;line-height:1.45!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception .rec-disclaimer h3{color:#392824!important;font-size:15px!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception .rec-summary::before{content:none!important;display:none!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception .rec-summary .rec-line strong{color:#392824!important;font-size:17px!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception .rec-summary .rec-line.total strong{font-size:24px!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception[data-boon-stage="2"] #boonV5Team{background:#FFFFFF!important;color:#392824!important;border:1px solid #C9AC99!important;box-shadow:none!important;border-radius:10px!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception #boonV5Team .boon-v5-team-count small{display:none!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception #boonV5Team :is(.boon-v5-team-count strong,.boon-v5-team-price){background:transparent!important;color:#392824!important;box-shadow:none!important;text-shadow:none!important;margin:0!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception .rec-stepper button:not(:disabled){background:#166D66!important;color:#FFFFFF!important;box-shadow:none!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception #boonV4Nav{background:#FFFFFF!important;box-shadow:none!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception #boonV4Nav :is(#boonV4Continue,#recSubmit){box-shadow:none!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"]:not(.v7-callstatus-active) #app main.view.active .cm-hub-list>.cm-hub-row{background:#FFFFFF!important;border:1px solid #E5D6C9!important;box-shadow:none!important;border-radius:10px!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"]:not(.v7-callstatus-active) #app main.view.active .cm-hub-list>.cm-hub-row :is(strong,small,span,p,em,b){color:#392824!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"]:not(.v7-callstatus-active) #app main.view.active .cm-hub-list>.cm-hub-row .cm-hub-icon{background:#D2F3E7!important;color:#166D66!important}
+/* Fine adjustments after inspecting the actual rendered reception screens. */
+html.boon-v4.boon-v5-mint body[data-environment="production"] #app>.cm-bottom-nav::before{content:none!important;display:none!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception .rec-people.v26-people .rec-stepper button:not(:disabled){background:#166D66!important;color:#FFFFFF!important;box-shadow:none!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active:not(.v7-callstatus-active) #app main.view.active .boon-v4-reception .page-head.orange{background:#FFFFFF!important;border-bottom:1px solid #E5D6C9!important;border-radius:0!important;box-shadow:none!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active:not(.v7-callstatus-active) #app main.view.active .boon-v4-reception .page-head.orange h2{color:#392824!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception .rec-remaining-caution{width:100%!important;max-width:none!important;text-wrap:wrap!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception .rec-disclaimer ul{gap:4px 10px!important;list-style-position:outside!important;padding-left:18px!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception .rec-disclaimer li{min-width:0;overflow-wrap:anywhere;margin:0!important}
