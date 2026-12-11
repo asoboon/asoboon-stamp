@@ -634,3 +634,14 @@ html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-activ
 html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception[data-boon-stage="3"] :is(.rec-disclaimer,.rec-agree){
  scroll-margin-bottom:calc(var(--boon-dock-height,120px) + var(--boon-dock-bottom,88px) + 12px);
 }
+
+
+/* #236 reception: one purpose per stage; keep every native safety control. */
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception :is(.v13-after-reception,#recDay,.v26-people-head,#recStatus.ok,#recPeopleMsg.ok){display:none!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception #recRemainingRefresh{min-height:44px!important}
+/* Show the estimate near the waiting status, without hiding unknown/error states. */
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-callstatus-active #app #boonV4CallHero #csForecast{margin:5px 0 8px!important;padding:8px 10px!important;text-align:left!important;background:#D2F3E7!important;box-shadow:none!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-callstatus-active #app #boonV4CallHero #csForecast .cs-forecast-main{margin:3px 0!important;justify-content:flex-start!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-callstatus-active #app #boonV4CallHero #csForecast .cs-forecast-main strong{font-size:32px!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-callstatus-active #app #boonV4CallHero #csForecast .cs-forecast-flow{margin:5px 0!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-callstatus-active #app #boonV4CallHero #csForecast .cs-forecast-note{margin:4px 0 0!important}

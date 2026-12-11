@@ -14,7 +14,7 @@ const sdk=document.createElement('script');sdk.src='https://static.line-scdn.net
 window.ASOBOON_LIFF_SDK_READY=new Promise(resolve=>{sdk.onload=()=>resolve(true);sdk.onerror=()=>resolve(false)});
 document.head.appendChild(sdk);
 // async=false preserves execution order for our local application files.
-const scripts=['./miniapp-v2/production/env-facility.js?v=cfff2dd6a9bf','./miniapp-v2/shared/operational-profiles.js?v=b599790d748c','./miniapp-v2/production/production-app.js?v=9e72c12b3f53','./miniapp-v2/production/choco-mint-nav-v8.js?v=4229c16fc4c2',
+const scripts=['./miniapp-v2/production/env-facility.js?v=cfff2dd6a9bf','./miniapp-v2/shared/operational-profiles.js?v=b599790d748c','./miniapp-v2/production/production-app.js?v=b1ccfaa9cb49','./miniapp-v2/production/choco-mint-nav-v8.js?v=4229c16fc4c2',
   './miniapp-v2/shared/i18n-dictionary.js?v=cad054cd853a','./miniapp-v2/shared/i18n-runtime.js?v=3d2456cbc58e'];
 for(const src of scripts){const s=document.createElement('script');s.src=src;s.async=false;s.onerror=()=>{
   if(src.startsWith('https:')||src.includes('/i18n-dictionary.js?')||src.includes('/i18n-runtime.js?'))return; // Optional localization must never block Japanese reception.
@@ -29,7 +29,7 @@ window.ASOBOON_MINT_V51_PREVIEW=true;
   document.head.appendChild(css);
   // Deprecated passion-orange theme removed: all routes use the chocolate-mint palette.
   const theme=document.createElement('script');theme.async=false;
-  theme.src='./miniapp-v2/production/boon-mint-v51-preview.js?v=f684fb4d84b1';
+  theme.src='./miniapp-v2/production/boon-mint-v51-preview.js?v=9ec3f478b00e';
   document.head.appendChild(theme);
   // v5.6: structural HOME redesign. Existing native DOM/API controls are moved,
   // not recreated; reception rules, real-time data and LINE handlers stay native.

@@ -14,7 +14,7 @@ const SUBMIT_WATCHDOG_MS=120000;
 const PENDING_TTL_MS=24*60*60*1000;
 // Shared with HOME. Do not reuse its long-lived cached numbers for booking.
 const CROWD_CACHE_KEY='asoboon_v2_crowd_snapshot_production_v1';
-const CROWD_FRESH_MS=30000;
+const CROWD_FRESH_MS=90000; // same verified freshness window as the public HOME board
 const CROWD_MANUAL_COOLDOWN_MS=20000;
 // Exact AirWAIT LINE/onsite pool names; WEB IDs MUST NOT be substituted.
 const LINE_REMAINING_NAMES=Object.freeze({
@@ -390,7 +390,7 @@ function readLineRemaining(waitTypeId){
  const value=Number(raw);
  if(!Number.isSafeInteger(value)||value<0||value>350)return null;
  // Only an explicit verified 0 is safe: previous Workers turned null into 0.
- if(value===0&&row.remainingVerified!==true)return null;
+ if(row.remainingVerified===false||(value===0&&row.remainingVerified!==true))return null;
  return value;
 }
 function updateRemainingInfo(){
@@ -398,7 +398,7 @@ function updateRemainingInfo(){
  if(!panel||!note)return;
  panel.hidden=DEVELOP_TEST_ONLY||!S.day||S.day.isClosed||!S.slots.length;
  if(panel.hidden)return;
- const known=Array.isArray(remainingDetails);
+ const known=S.slots.some(s=>readLineRemaining(s.waitTypeId)!==null);
  note.textContent=remainingLoading?'LINE受付の残り人数を確認中…'
    :known?'LINE受付の残り目安 ／ '+nowJstTime(remainingCheckedAt)+' 確認'
    :'残り人数を確認できません。回は選択できます。';
@@ -421,19 +421,21 @@ async function loadRemaining({force=false,generation=S.generation}={}){
  if(E.environment!=='production'||DEVELOP_TEST_ONLY||remainingLoading||!S.day||S.day.isClosed||!S.slots.length||!sameReceptionView()||S.busy||S.locked)return;
  if(!force){
    const cached=cachedRemaining();
-   if(cached){remainingDetails=cached.details;remainingCheckedAt=cached.savedAt;renderSlots();updateRemainingInfo();return}
+   if(cached){remainingDetails=cached.details;remainingCheckedAt=cached.savedAt;if(S.slots.some(s=>readLineRemaining(s.waitTypeId)!==null)){renderSlots();updateRemainingInfo();return}}
  }
  // A booking is never disabled based on a display-only crowd snapshot.
  remainingLoading=true;remainingLastAttempt=performance.now();updateRemainingInfo();
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),8000);
  try{
-   const url=new URL(String(E.backendUrl));url.searchParams.set('action','crowdRemaining');
+   const url=new URL(String(E.backendUrl));url.searchParams.set('action','crowdRemaining');if(force)url.searchParams.set('refresh','manual');
    const response=await fetch(url,{method:'GET',credentials:'omit',cache:'no-store',signal:ctrl.signal});
    const data=await response.json();
    if(!response.ok||data?.ok!==true||data?.stale===true||!Array.isArray(data.observedDetails))throw Error('CROWD_UNAVAILABLE');
    if(generation!==S.generation||!sameReceptionView())return;
+   const fetchedAt=data.fetchedAt==null?Date.now():Date.parse(data.fetchedAt);
+   if(!Number.isFinite(fetchedAt)||fetchedAt>Date.now()+5000||Date.now()-fetchedAt>CROWD_FRESH_MS)throw Error('CROWD_STALE');
    remainingDetails=data.observedDetails;
-   remainingCheckedAt=Date.now();
+   remainingCheckedAt=fetchedAt;
  }catch{
    if(generation!==S.generation||!sameReceptionView())return;
    // Never preserve stale counts after an unsuccessful fresh request.
@@ -501,7 +503,7 @@ async function boot(){
 
   S.canCreate=Boolean(lineOK&&dayOK&&gatewayOK&&E.featureFlags?.receptionCreate===true&&healthSupportsOfficialDevelop(S.health));
   S.slots=buildSlots(S.waitTypes);if(DEVELOP_TEST_ONLY&&S.slots.length===1)S.slot=S.slots[0];renderSlots();renderForm();
-  if(dayOK&&gatewayOK&&lineOK&&lineReceptionOpenNow()&&!S.day?.isClosed&&!DEVELOP_TEST_ONLY&&S.slots.length)void loadRemaining({generation:gen});
+  if(dayOK&&gatewayOK&&lineReceptionOpenNow()&&!S.day?.isClosed&&!DEVELOP_TEST_ONLY&&S.slots.length)void loadRemaining({generation:gen});
   const pending=recoverablePending();
   if(pending?.requestId&&lineOK&&dayOK&&gatewayOK){S.locked=true;renderForm();status('前回の受付結果を確認しています。新しい受付は行わないでください。','warn');void recoverAmbiguous(String(pending.requestId));return}
   if(dayOK&&!S.day?.isClosed&&!lineReceptionOpenNow()&&!DEVELOP_TEST_ONLY){S.canCreate=false;renderSlots();renderForm();status(lineReceptionClosedText(),'warn');scheduleLineOpen();return}

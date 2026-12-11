@@ -341,8 +341,12 @@ function updateCallstatus(){
  if(page.dataset.boonSignature!==signature){
   page.dataset.boonSignature=signature;
   var original=$('boonV4CallHero'),html=renderHero(model);
-  if(original)original.outerHTML=html;
+  // Keep the native forecast node alive when the decorative hero is rebuilt.
+  var forecast=$('csForecast');
+  if(original){if(forecast&&original.contains(forecast))original.before(forecast);original.outerHTML=html;}
   else page.querySelector('#csTop')?.insertAdjacentHTML('beforebegin',html);
+  var anchor=$('boonV4CallHero')?.querySelector('.boon-v4-next');
+  if(anchor&&forecast&&anchor.nextElementSibling!==forecast)anchor.after(forecast);
  }
  // A success banner comes from the verified reservation create result, not from waiting status.
  var saved='';
