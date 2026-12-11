@@ -790,3 +790,23 @@ html.boon-v4.boon-v5-mint body[data-environment="production"] #app main.view.act
  border-color:#67CEBB!important;border-radius:14px!important;box-shadow:0 3px 0 #C9AC99!important;
 }
 html.boon-v4.boon-v5-mint body[data-environment="production"] #app main.view.active .cm-hub:has(.cm-hub-list a[href*="asoquest/"]) .cm-hub-list>.cm-hub-row:nth-child(odd) .cm-hub-icon{background:#166D66!important;color:#FFFFFF!important}
+
+
+/* #236 copy reduction: remove only redundant presentation, never a sole
+   navigation or an operational warning. The native values stay available. */
+html.boon-v4.boon-v5-mint body[data-environment="production"] #app main.view.active .cm-hub-head:not(:has(.cm-hub-eyebrow)){
+ padding:10px 14px!important;min-height:0!important;
+}
+html.boon-v4.boon-v5-mint body[data-environment="production"] #app main.view.active .cm-hub-head:not(:has(.cm-hub-eyebrow)) h1{margin:0!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"] #app main.view.active .cm-hub-head:not(:has(.cm-hub-eyebrow))~.cm-hub-list>.cm-hub-row{
+ min-height:48px!important;padding:5px 9px!important;margin:5px 0!important;
+}
+html.boon-v4.boon-v5-mint body[data-environment="production"] #app:has(>.cm-bottom-nav [data-v7-view="home"]) main.view.active .cm-hub>.cm-hub-row[data-v7-view="home"]{display:none!important}
+/* The booking-time strip remains the authoritative display of opening times.
+   Keep a standalone external link if it is the only route to WEB reception. */
+html.boon-v4.boon-v5-mint body[data-environment="production"].v38-home-active #app:has(#v616BookingChannels .v616-booking-panel) #v38Hero.open .v38-reception-hours:not(:has(a[href])){display:none!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v38-home-active #app:has(#v616BookingChannels .v616-booking-panel[data-channel="web"]) #v38Hero.open .v38-reception-hours>div:has(a[href])>:is(strong,span,small){display:none!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v38-home-active #app:has(#v615SessionBoard button.v615-channel-action:not([disabled])) #v38Hero.open .v38-action.primary{display:none!important}
+/* Personal check time and public board check time remain separate. */
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-callstatus-active #app .cs-page:has(#boonV4CallHero .boon-v4-checked) .cs-meta{display:none!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-callstatus-active #app #csForecastMode{display:none!important}

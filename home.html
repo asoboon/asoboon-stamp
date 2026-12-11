@@ -24,14 +24,14 @@
   })();
   </script>
   <!-- Compare live release and refresh stale cached HTML once, preserving LIFF state. -->
-  <script src="./miniapp-v2/production/release-guard.js?id=85d0b85e60b6"></script>
+  <script src="./miniapp-v2/production/release-guard.js?id=d21376387355"></script>
   <!-- Once QR/NFC handoff has run, start downloading the two HOME assets immediately.
        This avoids the extra waterfall hop through the tiny shell-loader. -->
   <script>
   if(window.ASOBOON_PRODUCTION_SHELL&&!window.ASOBOON_ASOQUEST_HANDOFF){
     for(const [kind,src] of [
       ['style','./miniapp-v2/production/production-app.css?v=d2f432b8e79b'],
-      ['script','./miniapp-v2/production/production-app.js?v=b593b57cdcd4']
+      ['script','./miniapp-v2/production/production-app.js?v=936585e98057']
     ]){
       const link=document.createElement('link');
       link.rel='preload';link.as=kind;link.href=src;document.head.appendChild(link);
@@ -57,7 +57,7 @@
   <script>
   if(window.ASOBOON_PRODUCTION_SHELL){
     const s=document.createElement('script');
-    s.src='./miniapp-v2/production/production-shell-loader.js?v=4477302f2fc6';
+    s.src='./miniapp-v2/production/production-shell-loader.js?v=10da3a55e6a6';
     s.async=false;
     document.head.appendChild(s);
   }
@@ -65,6 +65,6 @@
   <!-- Last in DOM: saturated chocolate/mint visuals override legacy pale layers. -->
   <script defer src="./miniapp-v2/production/language-switch-ux-v1.js?v=7d2053102e4c"></script>
 <script defer src="./miniapp-v2/production/i18n-ko-kmr-completion-v2.js?v=09af1bd344dc"></script>
-<link rel="stylesheet" href="./miniapp-v2/production/choco-mint-rich-v12.css?v=df7c0db3ea8b">
+<link rel="stylesheet" href="./miniapp-v2/production/choco-mint-rich-v12.css?v=349623ce8484">
 </body>
 </html>

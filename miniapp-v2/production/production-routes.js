@@ -2083,23 +2083,23 @@ const E=window.ASOBOON_V2_ENV||{};
 const esc=v=>String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 function siteHref(path){return new URL(path, E.siteBase||'https://asoboon.github.io/asoboon-stamp/').href}
 function hubRow(title,sub,view,panel='',icon='›'){
- return `<button type="button" class="cm-hub-row" data-v7-view="${esc(view)}"${panel?` data-v7-panel="${esc(panel)}"`:''}><span class="cm-hub-icon" aria-hidden="true">${esc(icon)}</span><span class="cm-hub-label"><strong>${esc(title)}</strong><small>${esc(sub)}</small></span><span class="cm-hub-chevron" aria-hidden="true">›</span></button>`;
+ return `<button type="button" class="cm-hub-row" data-v7-view="${esc(view)}"${panel?` data-v7-panel="${esc(panel)}"`:''}><span class="cm-hub-icon" aria-hidden="true">${esc(icon)}</span><span class="cm-hub-label"><strong>${esc(title)}</strong>${sub?`<small>${esc(sub)}</small>`:''}</span><span class="cm-hub-chevron" aria-hidden="true">›</span></button>`;
 }
 function hubLink(title,sub,path,icon='›'){
- return `<a class="cm-hub-row" href="${esc(siteHref(path))}" aria-label="${esc(title)}（別の画面で開く）" data-external="1" target="_blank" rel="noopener noreferrer"><span class="cm-hub-icon" aria-hidden="true">${esc(icon)}</span><span class="cm-hub-label"><strong>${esc(title)}</strong><small>${esc(sub)}</small></span><span class="cm-hub-chevron" aria-hidden="true">↗</span></a>`;
+ return `<a class="cm-hub-row" href="${esc(siteHref(path))}" aria-label="${esc(title)}（別の画面で開く）" data-external="1" target="_blank" rel="noopener noreferrer"><span class="cm-hub-icon" aria-hidden="true">${esc(icon)}</span><span class="cm-hub-label"><strong>${esc(title)}</strong>${sub?`<small>${esc(sub)}</small>`:''}</span><span class="cm-hub-chevron" aria-hidden="true">↗</span></a>`;
 }
-function guidePage(){return `<section class="page-card cm-hub" aria-label="ご利用案内"><header class="cm-hub-head"><span class="cm-hub-eyebrow">ASOBooN GUIDE</span><h1>ご利用案内</h1><p>知りたい内容を選んでください。</p></header><div class="cm-hub-list" aria-label="ご利用案内の各項目">
-${hubRow('アソブーンタイマー','入場・終了の時刻を確認','timeguide','','◷')}
+function guidePage(){return `<section class="page-card cm-hub" aria-label="ご利用案内"><header class="cm-hub-head"><h1>ご利用案内</h1></header><div class="cm-hub-list" aria-label="ご利用案内の各項目">
+${hubRow('アソブーンタイマー','','timeguide','','◷')}
 ${hubRow('初めての方','受付から入場までの流れ','first','','？')}
 ${hubRow('料金','大人600円・子ども900円','first','price','¥')}
-${hubRow('館内ルール','安全に遊ぶためのお約束','rules','','✓')}
+${hubRow('館内ルール','','rules','','✓')}
 ${hubRow('駐車場・アクセス','車でお越しの方へ','parking','','P')}
 ${hubRow('一時退場・再入場','外出と戻り方をご案内','entry','','↩')}
 ${hubLink('営業日カレンダー','休館日・営業予定','miniapp-v2/production/business-calendar.html','▦')}
 ${hubLink('イベントカレンダー','イベント情報を見る','miniapp-v2/production/event-calendar.html','☆')}
-${hubRow('よくある質問','困ったときはこちら','faq','','!')}
+${hubRow('よくある質問','','faq','','!')}
 </div>${hubRow('ホームへ戻る','営業状況・空き状況を見る','home','','⌂')}</section>`}
-function faqPage(){queueMicrotask(applyFaqLabels);return `<section class="page-card cm-hub" aria-label="よくある質問"><header class="cm-hub-head"><span class="cm-hub-eyebrow">HELP / FAQ</span><h1>よくある質問</h1><p>知りたい質問をタップしてください。</p></header><div class="cm-faq-find" role="search" aria-label="質問を探す"><label for="cmFaqQuery">質問を検索</label><div class="cm-faq-find-field"><input id="cmFaqQuery" type="search" autocomplete="off" placeholder="例：料金・駐車場・再入場" aria-controls="cmFaqList" /><button id="cmFaqClear" type="button" hidden aria-label="検索文字を消去">消す</button></div><p id="cmFaqResult" role="status" aria-live="polite">16件の質問</p><p id="cmFaqLanguageNote" class="cm-faq-language-note" role="note" hidden></p></div><div id="cmFaqList" class="cm-faq" aria-label="ご利用に関するよくある質問">
+function faqPage(){queueMicrotask(applyFaqLabels);return `<section class="page-card cm-hub" aria-label="よくある質問"><header class="cm-hub-head"><h1>よくある質問</h1></header><div class="cm-faq-find" role="search" aria-label="質問を探す"><label for="cmFaqQuery">質問を検索</label><div class="cm-faq-find-field"><input id="cmFaqQuery" type="search" autocomplete="off" placeholder="例：料金・駐車場・再入場" aria-controls="cmFaqList" /><button id="cmFaqClear" type="button" hidden aria-label="検索文字を消去">消す</button></div><p id="cmFaqResult" role="status" aria-live="polite">16件の質問</p><p id="cmFaqLanguageNote" class="cm-faq-language-note" role="note" hidden></p></div><div id="cmFaqList" class="cm-faq" aria-label="ご利用に関するよくある質問">
 <details data-faq-key="reception"><summary>受付は何時から始まりますか？</summary><p>WEB受付は対象日7:00から、LINE受付は9:30から。開館は10:00です。</p></details>
 <details data-faq-key="availability"><summary>受付枠・残人数の確認方法は？</summary><p>HOMEの「受付の空き状況」に、WEB・LINEそれぞれの残り人数と混雑予想を表示します。最新の確認時刻も一緒に確認してください。</p></details>
 <details data-faq-key="unknown"><summary>残人数が「—」や「確認中」の場合は？</summary><p>AirWAITで人数を確認できない、またはその枠が非公開の場合です。「0人」「満員」「空きあり」のどれとも断定できません。HOMEを開き直して確認してください。</p></details>

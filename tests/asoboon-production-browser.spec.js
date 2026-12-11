@@ -5948,3 +5948,22 @@ test('Call number list communicates a slow response without aborting a valid del
  await expect(panel.locator('.cs-number-chip')).toHaveCount(1);
  await expect(panel).toContainText('1234');expect(reads).toBe(1);
 });
+
+test('Official compact copy removes redundant guide and FAQ instructions while retaining navigation and essential prices',async({page})=>{
+ await installCertifiedProduction(page);
+ const site=new URL('../../',BASE).href;
+ await page.goto(site+'home.html?view=guide',{waitUntil:'domcontentloaded'});
+ const hub=page.locator('.cm-hub');
+ await expect(hub.locator('h1')).toHaveText('ご利用案内');
+ await expect(hub.locator('.cm-hub-head p,.cm-hub-eyebrow')).toHaveCount(0);
+ await expect(hub).toContainText('大人600円・子ども900円');
+ await expect(hub).not.toContainText('安全に遊ぶためのお約束');
+ await expect(hub.locator(':scope > .cm-hub-row[data-v7-view="home"]')).toBeHidden();
+ await expect(page.locator('#app>.cm-bottom-nav [data-v7-view="home"]')).toBeVisible();
+ await hub.locator('[data-v7-view="faq"]').click();
+ await expect(page.locator('.cm-hub h1')).toHaveText('よくある質問');
+ await expect(page.locator('#cmFaqList details')).toHaveCount(16);
+ await expect(page.locator('.cm-hub-head p,.cm-hub-eyebrow')).toHaveCount(0);
+ await page.locator('#app>.cm-bottom-nav [data-v7-view="home"]').click();
+ await expect(page.locator('.v38-home')).toBeVisible();
+});
