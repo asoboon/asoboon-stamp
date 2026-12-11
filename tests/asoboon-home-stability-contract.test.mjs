@@ -237,7 +237,7 @@ test('retry delay outlasts the production worker public-slot negative-cache TTL'
 
 test('HOME status loading must recover even if the extra AirWAIT presentation module cannot load',()=>{
  const home=read('miniapp-v2/production/home-v38.js');
- assert.match(home,/import\('\.\/crowd-visibility\.mjs\?v=2'\)\.catch\(\(\)=>null\)/);
+ assert.match(home,/import\('\.\/crowd-visibility\.mjs\?v=3'\)\.catch\(\(\)=>null\)/);
  assert.match(home,/fetch\(E\.backendUrl\+'\?action=waitTypes&includePublicReception=1'/);
  assert.match(home,/x\?\.ok&&Array\.isArray\(x\.waitTypes\)/);
  assert.match(home,/new AbortController\(\)/);

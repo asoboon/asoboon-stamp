@@ -611,6 +611,7 @@ function prefetchCrowd(){
 if(earlyCrowd||!E.backendUrl||document.hidden||currentView()!=='home')return;
 const date=D.operationalDate?.(),hour=nowJst().minutes;
 if(!date||hour<420||hour>1085||new Date(date+'T00:00:00Z').getUTCDay()===2)return;
+if(!earlyPub)earlyPub={date,at:Date.now(),job:publicRead()};
 const cached=readCrowdCache();if(cached?.verifiedFresh&&cached.operationalDate===date&&Date.now()-cached.savedAt<30000)return;
 const url=new URL(E.backendUrl);url.searchParams.set('action','crowdRemaining');
 const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),8000);
@@ -628,7 +629,7 @@ const T=COPY.ja,icons={calendar:'<rect x="4" y="5" width="16" height="15" rx="2"
 const svg=k=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${icons[k]||icons.check}</svg>`;
 const CROWD_SETTINGS=Object.freeze({CAPACITY:350,IDS:Object.freeze({'平日':Object.freeze(['0024','0027']),'平日特定日':Object.freeze(['0036','0038']),'土日祝日':Object.freeze(['0030','0032','0034'])})});
 let latest=window.ASOBOON_HOME_STATUS_SNAPSHOT||null,day=null,displayDay=null,dayError='',dayLoading=false,lastHero='',crowdSlots=null,crowdDetails=[],crowdError='',crowdAt=0,crowdLoading=false;
-let earlyCrowd=null;
+let earlyCrowd=null,earlyPub=null,pubFlight=null;
 const params=()=>new URLSearchParams(location.search),currentView=()=>String(params().get('view')||'home'),feature=n=>F[n]===true,esc=v=>String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])),setText=(el,text)=>{if(el&&el.textContent!==text)el.textContent=text};
 function nowJst(){const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return{date:`${p.year}-${p.month}-${p.day}`,minutes:Number(p.hour)*60+Number(p.minute)}}
 function clockMinutes(v){const m=String(v||'').match(/^(\d{1,2}):(\d{2})$/);return m?Number(m[1])*60+Number(m[2]):NaN}
@@ -978,86 +979,97 @@ function renderSlots(){
 }
 function mount(){if(currentView()!=='home'){document.body.classList.remove('v38-home-active');return}if(!root.querySelector('.v38-home')){const old=root.querySelector('.home-shell');if(!old)return;old.outerHTML=baseHome()}document.body.classList.remove('v35-home-active','v37-home-active');document.body.classList.add('v38-home-active');patchToday();patchTimeguideShortcut();renderSlots();if(!latest&&window.ASOBOON_HOME_STATUS_SNAPSHOT)latest=window.ASOBOON_HOME_STATUS_SNAPSHOT;renderHero(latest||{kind:'sync'})}
 async function publicRead(){
-const m=await import('./crowd-visibility.mjs?v=2').catch(()=>null);
+const date=D.operationalDate?.(),same=()=>date===D.operationalDate?.();
+const paint=()=>{if(currentView()==='home'&&day?.operationalDate===date&&publicReception){renderSlots();renderHero(latest||{kind:'none'})}};
+if(pubFlight?.date===date)return pubFlight.job;
+const job=(async()=>{
+const m=await import('./crowd-visibility.mjs?v=3').catch(()=>null);
 let p;
-if(m)p=await m.publishedStatus(E.backendUrl);
+if(m)p=await m.publishedStatus(E.backendUrl,{onUnverified:reply=>{
+if(same()){publicReception=reply.publicReception;paint()}
+}});
 else{
- const c=new AbortController(),t=setTimeout(()=>c.abort(),6500);
- try{p=await fetch(E.backendUrl+'?action=waitTypes&includePublicReception=1',{signal:c.signal}).then(r=>r.json()).then(x=>x?.ok&&Array.isArray(x.waitTypes)?x:null).catch(()=>null)}
- finally{clearTimeout(t)}
+const c=new AbortController(),t=setTimeout(()=>c.abort(),6500);
+try{p=await fetch(E.backendUrl+'?action=waitTypes&includePublicReception=1',{signal:c.signal}).then(r=>r.json()).then(x=>x?.ok&&Array.isArray(x.waitTypes)?x:null).catch(()=>null)}
+finally{clearTimeout(t)}
 }
+if(!same())return {m,publicStatus:null};
 publicReception=p?.publicReception??m?.freshPublicOnFailure(publicReception,p,day?.operationalDate,nowJst().date)??(publicReception?.source==='failed'?publicReception:p?undefined:{verified:false,source:'unverified',slots:[]});
-renderSlots();renderHero(latest||{kind:'none'});return {m,publicStatus:p};
+paint();return {m,publicStatus:p};
+})();
+pubFlight={date,job};
+try{return await job}finally{if(pubFlight?.job===job)pubFlight=null}
 }
 async function fetchCrowd(force=false,manual=false){
- if(document.hidden||currentView()!=='home'||crowdLoading)return;
- if(Date.now()<crowdRetryAt){void publicRead().catch(()=>{});scheduleCrowd();return}
- if(!force&&crowdSlots&&!crowdStale&&Date.now()-crowdAt<30000){if(publicReception?.source==='initial'){publicReception={verified:false,source:'cached-unverified',slots:[]};renderSlots()}scheduleCrowd();return}
- crowdLoading=true;crowdError='';crowdClosed=false;
- if(crowdFlagsDate!==String(day?.operationalDate||'')){crowdPublicFlags=null;crowdFlagsDate=''}
- const button=root.querySelector('#v38CrowdUpdate');if(button){button.disabled=true;button.textContent='確認中…'}
- const publicJob=publicRead().catch(()=>({m:null,publicStatus:null}));
- const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),8000);
- try{
-  const url=new URL(E.backendUrl);url.searchParams.set('action','crowdRemaining');if(manual)url.searchParams.set('refresh','manual');
-  const early=earlyCrowd;earlyCrowd=null;
-  let response,data;
-  if(!manual&&early?.date===day?.operationalDate&&Date.now()-early.at<90000){
-   const result=await early.job;if(result.error)throw result.error;
-   response=result.response;data=result.data;
-  }else{response=await fetch(url,{cache:'no-store',signal:ctrl.signal});data=await response.json()}
-  if(data?.warning==='AIRWAIT_CROWD_EMPTY')throw Error('AIRWAIT_CROWD_EMPTY');
-  if(!response.ok||data?.ok!==true||!Array.isArray(data.slots)||!data.slots.length)
-   throw Error(response.status===429?'RATE_LIMITED':String(data?.error||'CROWD_UNAVAILABLE'));
-  const t=readLastCrowd()?.businessType||businessForBoard()?.businessType||day?.businessType;
-  const {m,publicStatus}=await publicJob;
-  const types=publicStatus?.waitTypes||null;
-  const flagsVerified=Array.isArray(types);
-  if(flagsVerified){crowdPublicFlags=new Map(types.filter(x=>typeof x.dispFlg==='boolean').map(x=>[String(x.waitTypeId),x.dispFlg]));crowdFlagsDate=String(day?.operationalDate||'')}
-  if(m?.allHidden(types,R.slotsFor(t,'onsite'),CROWD_SETTINGS.IDS[t])===true&&
-     !(publicReception?.verified===true&&publicReception.isOpen&&publicReception.slots?.length>0)){
-   crowdHiddenConfirmed=true;crowdClosed=true;crowdSlots=null;crowdDetails=[];crowdAt=0;
-   try{localStorage.removeItem(LAST_CROWD_KEY);localStorage.removeItem(CROWD_CACHE_KEY)}catch{}
-   return;
-  }
-  crowdHiddenConfirmed=false;
-  crowdSlots=data.slots;crowdDetails=Array.isArray(data.observedDetails)?data.observedDetails:[];
-  crowdStale=data.stale===true||!flagsVerified;
-  const fetchedAt=data.fetchedAt==null?Date.now():Date.parse(data.fetchedAt);
-  crowdAt=fetchedAt<=Date.now()&&!crowdStale?fetchedAt:0;
-  if(crowdStale)crowdRetryAt=Date.now()+60000;else crowdRetryAt=0;
-  crowdError='';writeCrowdCache(crowdSlots,crowdDetails,crowdStale);saveLastCrowd();
- }catch(e){
-  const reason=String(e?.message||e||'CROWD_UNAVAILABLE');
-  if(!publicReception?.verified&&reason!=='AIRWAIT_CROWD_EMPTY')publicReception={verified:false,source:'failed',slots:[]};
-  if(reason==='AIRWAIT_CROWD_EMPTY'){
-   crowdSlots=null;crowdDetails=[];crowdAt=0;crowdStale=false;crowdClosed=true;crowdRetryAt=Date.now()+30000;
-  }else{
-   const cached=readCrowdCache();
-   if(!crowdSlots&&cached?.slots){crowdSlots=cached.slots;crowdDetails=Array.isArray(cached.details)?cached.details:[];crowdAt=cached.verifiedFresh===true?Number(cached.savedAt||0):0;crowdStale=cached.verifiedFresh!==true}
-   crowdRetryAt=Date.now()+(reason.includes('RATE_LIMITED')?90000:30000+Math.floor(Math.random()*5000));
-   crowdStale=true;
-   crowdError=crowdSlots?'':reason;
-  }
- }finally{
-  clearTimeout(timer);
-  if(!crowdClosed&&(crowdError||crowdSlots?.every(s=>s?.evidence==='NO_MATCH')||!validCrowdSlots().some(s=>s.web!==null||s.onsite!==null))&&day){
-   renderSlots();
-   const date=day.operationalDate;
-   try{
-    const m=await import('./crowd-visibility.mjs?v=2');
-    const type=readLastCrowd()?.businessType||businessForBoard()?.businessType||day.businessType;const closed=await m.check(E.backendUrl,R.slotsFor(type,'onsite'),CROWD_SETTINGS.IDS[type]);
-    if(closed===true&&date===day?.operationalDate){
-      crowdHiddenConfirmed=true;crowdClosed=true;
-      crowdSlots=null;crowdDetails=[];crowdError='';crowdAt=0;
-      try{localStorage.removeItem(LAST_CROWD_KEY);localStorage.removeItem(CROWD_CACHE_KEY)}catch{}
-    }
-   }catch{}
-  }
-  if(crowdClosed)try{localStorage.removeItem(CROWD_CACHE_KEY)}catch{}
-  crowdLoading=false;
-  if(currentView()==='home'){renderSlots();renderHero(latest||{kind:'none'});scheduleCrowd()}
- }
+if(document.hidden||currentView()!=='home'||crowdLoading)return;
+if(Date.now()<crowdRetryAt){void publicRead().catch(()=>{});scheduleCrowd();return}
+if(!force&&crowdSlots&&!crowdStale&&Date.now()-crowdAt<30000&&publicReception?.verified===true){scheduleCrowd();return}
+crowdLoading=true;crowdError='';crowdClosed=false;
+if(crowdFlagsDate!==String(day?.operationalDate||'')){crowdPublicFlags=null;crowdFlagsDate=''}
+const button=root.querySelector('#v38CrowdUpdate');if(button){button.disabled=true;button.textContent='確認中…'}
+const earlyP=earlyPub;earlyPub=null;
+const publicJob=((!manual&&earlyP?.date===day?.operationalDate&&Date.now()-earlyP.at<15000)?earlyP.job:publicRead()).catch(()=>({m:null,publicStatus:null}));
+const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),8000);
+try{
+const url=new URL(E.backendUrl);url.searchParams.set('action','crowdRemaining');if(manual)url.searchParams.set('refresh','manual');
+const early=earlyCrowd;earlyCrowd=null;
+let response,data;
+if(!manual&&early?.date===day?.operationalDate&&Date.now()-early.at<90000){
+const result=await early.job;if(result.error)throw result.error;
+response=result.response;data=result.data;
+}else{response=await fetch(url,{cache:'no-store',signal:ctrl.signal});data=await response.json()}
+if(data?.warning==='AIRWAIT_CROWD_EMPTY')throw Error('AIRWAIT_CROWD_EMPTY');
+if(!response.ok||data?.ok!==true||!Array.isArray(data.slots)||!data.slots.length)
+throw Error(response.status===429?'RATE_LIMITED':String(data?.error||'CROWD_UNAVAILABLE'));
+const t=readLastCrowd()?.businessType||businessForBoard()?.businessType||day?.businessType;
+const {m,publicStatus}=await publicJob;
+const types=publicStatus?.waitTypes||null;
+const flagsVerified=Array.isArray(types);
+if(flagsVerified){crowdPublicFlags=new Map(types.filter(x=>typeof x.dispFlg==='boolean').map(x=>[String(x.waitTypeId),x.dispFlg]));crowdFlagsDate=String(day?.operationalDate||'')}
+if(m?.allHidden(types,R.slotsFor(t,'onsite'),CROWD_SETTINGS.IDS[t])===true&&
+!(publicReception?.verified===true&&publicReception.isOpen&&publicReception.slots?.length>0)){
+crowdHiddenConfirmed=true;crowdClosed=true;crowdSlots=null;crowdDetails=[];crowdAt=0;
+try{localStorage.removeItem(LAST_CROWD_KEY);localStorage.removeItem(CROWD_CACHE_KEY)}catch{}
+return;
+}
+crowdHiddenConfirmed=false;
+crowdSlots=data.slots;crowdDetails=Array.isArray(data.observedDetails)?data.observedDetails:[];
+crowdStale=data.stale===true||!flagsVerified;
+const fetchedAt=data.fetchedAt==null?Date.now():Date.parse(data.fetchedAt);
+crowdAt=fetchedAt<=Date.now()&&!crowdStale?fetchedAt:0;
+if(crowdStale)crowdRetryAt=Date.now()+60000;else crowdRetryAt=0;
+crowdError='';writeCrowdCache(crowdSlots,crowdDetails,crowdStale);saveLastCrowd();
+}catch(e){
+const reason=String(e?.message||e||'CROWD_UNAVAILABLE');
+await publicJob;
+if(!publicReception?.verified&&reason!=='AIRWAIT_CROWD_EMPTY')publicReception={verified:false,source:'failed',slots:[]};
+if(reason==='AIRWAIT_CROWD_EMPTY'){
+crowdSlots=null;crowdDetails=[];crowdAt=0;crowdStale=false;crowdClosed=true;crowdRetryAt=Date.now()+30000;
+}else{
+const cached=readCrowdCache();
+if(!crowdSlots&&cached?.slots){crowdSlots=cached.slots;crowdDetails=Array.isArray(cached.details)?cached.details:[];crowdAt=cached.verifiedFresh===true?Number(cached.savedAt||0):0;crowdStale=cached.verifiedFresh!==true}
+crowdRetryAt=Date.now()+(reason.includes('RATE_LIMITED')?90000:30000+Math.floor(Math.random()*5000));
+crowdStale=true;
+crowdError=crowdSlots?'':reason;
+}
+}finally{
+clearTimeout(timer);
+if(!crowdClosed&&(crowdError||crowdSlots?.every(s=>s?.evidence==='NO_MATCH')||!validCrowdSlots().some(s=>s.web!==null||s.onsite!==null))&&day){
+const date=day.operationalDate;
+try{
+const {m,publicStatus}=await publicJob;
+const type=readLastCrowd()?.businessType||businessForBoard()?.businessType||day.businessType;const closed=m?.allHidden(publicStatus?.waitTypes,R.slotsFor(type,'onsite'),CROWD_SETTINGS.IDS[type]);
+if(closed===true&&date===day?.operationalDate){
+crowdHiddenConfirmed=true;crowdClosed=true;
+crowdSlots=null;crowdDetails=[];crowdError='';crowdAt=0;
+try{localStorage.removeItem(LAST_CROWD_KEY);localStorage.removeItem(CROWD_CACHE_KEY)}catch{}
+}
+}catch{}
+}
+if(crowdClosed)try{localStorage.removeItem(CROWD_CACHE_KEY)}catch{}
+crowdLoading=false;
+if(currentView()==='home'){renderSlots();renderHero(latest||{kind:'none'});scheduleCrowd()}
+}
 }
 async function refreshDay(force=false){if(closingPreview())void loadTomorrow();if(dayLoading)return;if(typeof D.getCurrent!=='function'){dayError='BUSINESS_DAY_UNAVAILABLE';renderSlots();return}dayLoading=true;dayError='';if(!day&&!force)prefetchCrowd();try{const previousDate=String(day?.operationalDate||'');day=await Promise.race([D.getCurrent({force}),new Promise((_,reject)=>setTimeout(()=>reject(Error('BUSINESS_DAY_HOME_TIMEOUT')),12000))]);if(!day?.ok)throw Error('BUSINESS_DAY_UNAVAILABLE');if(previousDate&&previousDate!==String(day.operationalDate)){crowdSlots=null;crowdDetails=[];crowdAt=0;crowdStale=false;crowdClosed=false;crowdHiddenConfirmed=false;crowdPublicFlags=null;clearTimeout(crowdPollTimer)}
  displayDay=day.operationalDate===nowJst().date?day:null;
