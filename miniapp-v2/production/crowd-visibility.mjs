@@ -31,9 +31,10 @@ async function readPublic(base) {
   } catch {return {value:null,retry:true}}
   finally {clearTimeout(timer)}
 }
-export async function publishedStatus(base) {
+export async function publishedStatus(base,{onUnverified}={}) {
   const first=await readPublic(base);
   if(!first.retry)return first.value;
+  if(first.value?.publicReception?.verified===false)onUnverified?.(first.value);
   // The production worker caches an unverified AirWAIT snapshot for 5s
   // (20s memo TTL, inserted with a 15s age). Do not retry it too early.
   const delay=first.value?.publicReception?.verified===false?5500:1200;

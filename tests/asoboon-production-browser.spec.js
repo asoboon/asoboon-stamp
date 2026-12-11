@@ -5851,3 +5851,38 @@ for(const sample of [
   }
  });
 }
+
+test('HOME prefetches public slot verification while the operating calendar is pending and does not re-read it',async({page})=>{
+ await installProduction(page);
+ let releaseDay,reads=0,calendarStarted=false;
+ const dayGate=new Promise(resolve=>{releaseDay=resolve});
+ await page.route(url=>url.searchParams.get('action')==='businessDay',async route=>{calendarStarted=true;await dayGate;return route.fallback()});
+ await page.route(url=>url.searchParams.get('action')==='waitTypes'&&url.searchParams.get('includePublicReception')==='1',route=>{
+  reads++;
+  return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,waitTypes:[{waitTypeId:'0031',dispFlg:true,usageDispType:'KeySTORE_RECEPTION_ONLY'}],publicReception:{verified:true,source:'AirWAIT-public-page',fetchedAt:'2026-10-03T03:00:00.000Z',isOpen:true,acceptingOnline:false,slots:[{waitTypeId:'0031',waitTypeName:'12時50分頃入場【土休日特定日】',usageDispType:'KeySTORE_RECEPTION_ONLY',remaining:35,remainingVerified:true}]}})});
+ });
+ try{
+  await page.goto(BASE,{waitUntil:'domcontentloaded'});
+  await expect.poll(()=>calendarStarted&&reads===1,{timeout:3000}).toBe(true);
+  await expect(page.locator('#v38Slots [data-v7-view="reception"]')).toHaveCount(0);
+ }finally{releaseDay()}
+ const start=performance.now();
+ await expect(page.locator('#v615SessionBoard')).toContainText('35人',{timeout:3000});
+ console.log('HOME_PARALLEL_AFTER_CALENDAR_MS',Math.round(performance.now()-start));
+ await page.waitForTimeout(400);
+ expect(reads).toBe(1);
+});
+
+test('HOME does not leave a fresh crowd cache stuck in an unverified public board',async({page})=>{
+ await installProduction(page);
+ await page.addInitScript(()=>localStorage.setItem('asoboon_v2_crowd_snapshot_production_v1',JSON.stringify({operationalDate:'2026-10-03',businessType:'土日祝日',savedAt:Date.now()-5000,verifiedFresh:true,slots:[{waitTypeId:'0032',slotKey:'12:30',reserveUnit:'PERSON',evidence:'PERSON',matchMode:'exact-name',remaining:91}],details:[],publicFlags:['0029','0031','0033','0030','0032','0034'].map(id=>[id,true])})));
+ let reads=0;
+ await page.route(url=>url.searchParams.get('action')==='waitTypes'&&url.searchParams.get('includePublicReception')==='1',route=>{
+  reads++;
+  return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,waitTypes:[{waitTypeId:'0031',dispFlg:true,usageDispType:'KeySTORE_RECEPTION_ONLY'}],publicReception:{verified:true,source:'AirWAIT-public-page',fetchedAt:'2026-10-03T03:00:00.000Z',isOpen:true,acceptingOnline:false,slots:[{waitTypeId:'0031',waitTypeName:'12時50分頃入場【土休日特定日】',usageDispType:'KeySTORE_RECEPTION_ONLY',remaining:22,remainingVerified:true}]}})});
+ });
+ await page.goto(BASE,{waitUntil:'domcontentloaded'});
+ await expect(page.locator('#v615SessionBoard')).toContainText('22人',{timeout:3000});
+ await expect(page.locator('#v38Slots')).not.toContainText('最新の受付枠を確認できませんでした');
+ expect(reads).toBe(1);
+});
