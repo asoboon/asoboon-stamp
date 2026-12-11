@@ -716,3 +716,55 @@ html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-activ
 html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception .rec-remaining-caution{width:100%!important;max-width:none!important;text-wrap:wrap!important}
 html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception .rec-disclaimer ul{gap:4px 10px!important;list-style-position:outside!important;padding-left:18px!important}
 html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception .rec-disclaimer li{min-width:0;overflow-wrap:anywhere;margin:0!important}
+
+/* #236 focused reception: reserve the viewport for the task rather than
+   stacking two navigation systems. The native top back button remains an exit.
+   Keep the original step controls, warnings, terms and agreement in document flow. */
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app:has(.boon-v4-reception:is([data-boon-stage="1"],[data-boon-stage="2"],[data-boon-stage="3"])){
+ padding-bottom:0!important;
+}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app:has(.boon-v4-reception:is([data-boon-stage="1"],[data-boon-stage="2"],[data-boon-stage="3"]))>.cm-bottom-nav{display:none!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app:has(.boon-v4-reception:is([data-boon-stage="1"],[data-boon-stage="2"],[data-boon-stage="3"]))>.topbar{
+ margin-bottom:6px!important;padding-top:6px!important;padding-bottom:6px!important;min-height:58px!important;
+}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active.asoboon-language-note-shown #app:has(.boon-v4-reception:is([data-boon-stage="1"],[data-boon-stage="2"],[data-boon-stage="3"]))>.topbar{margin-bottom:calc(10px + var(--asoboon-language-note-height,64px))!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception:is([data-boon-stage="1"],[data-boon-stage="2"],[data-boon-stage="3"]){min-height:0!important;border:0!important;border-radius:0!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active:not(.v7-callstatus-active) #app main.view.active .boon-v4-reception:is([data-boon-stage="1"],[data-boon-stage="2"],[data-boon-stage="3"]) .page-head.orange{padding:3px 8px!important;margin:0!important;border:0!important;min-height:0!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception:is([data-boon-stage="1"],[data-boon-stage="2"],[data-boon-stage="3"]) .page-head.orange h2{font-size:16px!important;line-height:1.35!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception:is([data-boon-stage="1"],[data-boon-stage="2"],[data-boon-stage="3"]) .rec-wrap{gap:3px!important;padding:3px 8px calc(var(--boon-dock-height,64px) + 12px + env(safe-area-inset-bottom,0px))!important;align-content:start!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active #boonV4Progress{margin:0 0 4px!important;gap:4px!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active #boonV4Progress>span{display:flex!important;justify-content:center!important;align-items:center!important;gap:3px!important;font-size:12px!important;min-height:26px!important;padding:2px 0!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active #boonV4Progress>span b{display:inline!important;font-size:12px!important;margin:0!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active #boonV4Progress>span.done::before{content:none!important;display:none!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active #boonV4StageIntro{margin:0!important;padding:2px 0!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active #recSlots button.rec-slot:not([hidden]){min-height:54px!important;padding:4px 6px!important;margin:0!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active #recSlots button.rec-slot:not([hidden]) .rec-slot-remaining{padding:4px 6px!important;min-width:90px!important;gap:1px!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active #recRemainingInfo{margin:0!important;padding:0!important;gap:5px!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception .rec-remaining-caution{margin:0!important;padding:0!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception .rec-people.v26-people{gap:4px!important;margin:0!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception .rec-people.v26-people .rec-person{grid-template-columns:minmax(0,1fr) auto!important;grid-template-rows:auto!important;min-height:58px!important;padding:4px 6px!important;gap:4px!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception .rec-people.v26-people .rec-person>.rec-stepper{grid-column:2!important;grid-row:1!important;grid-template-columns:44px minmax(28px,32px) 44px!important;width:auto!important;gap:2px!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception .rec-person .v26-person-label{min-width:0!important;overflow-wrap:anywhere!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception .rec-person .v26-person-label :is(strong,small,.v26-price){margin:0!important;line-height:1.3!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception .rec-person .boon-v4-age-note{font-size:12px!important;line-height:1.3!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception #boonV5Team{min-height:0!important;margin:3px 0!important;padding:5px 8px!important;gap:4px!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception .v26-infant-note{margin:0!important;padding:5px 7px!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception[data-boon-stage="3"] .rec-summary{margin:0!important;padding:6px 8px!important;gap:3px 8px!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception[data-boon-stage="3"] .rec-summary .rec-line{min-height:0!important;padding:0!important;margin:0!important;gap:1px!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception[data-boon-stage="3"] :is(.rec-disclaimer,.rec-agree){margin:0!important;padding:6px 8px!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception[data-boon-stage="3"] .rec-disclaimer ul{grid-template-columns:1fr!important;gap:1px!important;margin:4px 0 0!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception[data-boon-stage="3"] .rec-agree{font-size:14px!important;min-height:44px!important;line-height:1.4!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception:is([data-boon-stage="1"],[data-boon-stage="2"],[data-boon-stage="3"]) #boonV4Nav{bottom:env(safe-area-inset-bottom,0px)!important;width:min(100%,480px)!important;padding:5px 8px!important;border-radius:0!important;border:0!important;border-top:1px solid #C9AC99!important;box-shadow:none!important;gap:4px!important}
+/* Meaningful values on one line when space permits; wrap rather than shrink. */
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception .rec-person .v26-person-label{display:flex!important;flex-wrap:wrap!important;align-items:baseline!important;column-gap:6px!important;row-gap:1px!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception .rec-person .v26-person-label strong{order:1;font-size:15px!important;color:#392824!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception .rec-person .v26-person-label .v26-price{order:2;font-size:13px!important;color:#392824!important;padding:0!important;background:transparent!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception .rec-person .v26-person-label small{order:3;flex:0 0 100%;font-size:12px!important;color:#563B32!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception .rec-person .v26-person-label .boon-v4-age-note{order:4;flex:0 0 100%;margin:0!important;color:#392824!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception #boonV5Team :is(.boon-v5-team-count strong,.boon-v5-team-price){padding:0!important;min-height:0!important;line-height:1.3!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception[data-boon-stage="2"] .v26-infant-note{display:block!important;margin:0!important;padding:4px 6px!important;line-height:1.45!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception[data-boon-stage="2"] .v26-infant-note :is(strong,span){display:inline!important;margin:0!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception[data-boon-stage="2"] .v26-infant-note strong::after{content:'：'}
+@media(min-width:375px){
+ html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception[data-boon-stage="3"] .rec-disclaimer ul{grid-template-columns:repeat(2,minmax(0,1fr))!important;column-gap:12px!important}
+}

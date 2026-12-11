@@ -4310,7 +4310,9 @@ test('2026-11-12 chocolate-mint palette stays free of saturated orange across HO
   await page.setViewportSize({width,height:844});
   for(const view of views){
    await page.goto(BASE+'?view='+view,{waitUntil:'domcontentloaded'});
-   await expect(page.locator('.cm-bottom-nav')).toBeVisible();
+   if(view==='reception'&&await page.locator('.boon-v4-reception:is([data-boon-stage="1"],[data-boon-stage="2"],[data-boon-stage="3"])').count()){
+    await expect(page.locator('.cm-bottom-nav')).toBeHidden();await expect(page.locator('#backBtn')).toBeVisible();
+   }else await expect(page.locator('.cm-bottom-nav')).toBeVisible();
    if(view==='home')await expect(page.locator('.v38-home')).toBeVisible();
    if(view==='parking')await expect(page.locator('.v24-parking-page')).toBeVisible();
    const scan=await page.evaluate(()=>{
@@ -5740,6 +5742,8 @@ for (const size of [{width:390,height:844},{width:375,height:667},{width:320,hei
    await page.evaluate(()=>{document.documentElement.style.scrollBehavior='auto';window.scrollTo(0,0)});
    const button=page.locator(selector);
    await expect(button).toBeVisible();
+   await expect(page.locator('#app>.cm-bottom-nav')).toBeHidden();
+   await expect(page.locator('#backBtn')).toBeVisible();
    for(const selector of ['.v13-after-reception','#recDay','.v26-people-head'])await expect(page.locator(selector)).toBeHidden();
    const m=await button.evaluate(el=>{
     const r=el.getBoundingClientRect();
@@ -5806,6 +5810,9 @@ for (const size of [{width:390,height:844},{width:375,height:667},{width:320,hei
   // Do not submit, even against the simulated API.
   console.log('UX233_VIEWPORT '+size.width+'x'+size.height+' '+JSON.stringify(metrics));
   await testInfo.attach('viewport-metrics',{body:JSON.stringify(metrics,null,2),contentType:'application/json'});
+  await page.locator('#backBtn').click();
+  await expect(page.locator('.v38-home')).toBeVisible();
+  await expect(page.locator('#app>.cm-bottom-nav')).toBeVisible();
  });
 }
 
