@@ -41,9 +41,9 @@ window.ASOBOON_MINT_V51_PREVIEW=true;
   document.head.appendChild(deck);
   // v6.13: read-only compact board and forecast. Never calls reception APIs.
   const nextCss=document.createElement('link');nextCss.rel='stylesheet';
-  nextCss.href='./miniapp-v2/production/boon-home-v613-board.css?v=6109e4ae4c03';
+  nextCss.href='./miniapp-v2/production/boon-home-v613-board.css?v=c4414d3c7745';
   document.head.appendChild(nextCss);
   const next=document.createElement('script');next.async=false;
-  next.src='./miniapp-v2/production/boon-home-v613-board.js?v=b8eeeb58102c';
+  next.src='./miniapp-v2/production/boon-home-v613-board.js?v=0fc39a4ac1c0';
   document.head.appendChild(next);
 })();
