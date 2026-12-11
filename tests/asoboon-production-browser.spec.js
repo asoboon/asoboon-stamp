@@ -3600,7 +3600,7 @@ test('2026-11-11 mobile copy has no isolated 1–2 kana lines in key guidance',a
   ['parking',['.v24-parking-page .pv7-head p','.v24-free small','.v24-select-hint']],
   ['first',['.v27-first-head p','.v27-step.called .v27-step-copy p']],
   ['entry',['.v25-entry-page .entry-choice--adult .entry-choice-sub']],
-  ['faq',['.cm-hub-head p']],
+  ['faq',['.cm-hub-head h1','.cm-faq details summary']],
   ['rules',['.pv7-head p']],
   ['timeguide',['#tgStatus']]
  ];
@@ -4529,7 +4529,7 @@ test('HOME removes extra reception-slot and arrival-hint captions without changi
  const board=page.locator('#v615SessionBoard');await expect(board).toContainText('12:30の回',{timeout:15000});
  await expect(board).not.toContainText('受付枠');
  await expect(board).not.toContainText('入場目安');
- await expect(board.locator('.v615-channel-time')).toHaveText(['12:30','12:50頃']);
+ await expect(board.locator('.v615-channel-time')).toHaveCount(0);
  await expect(board.locator('.v615-channel-action')).toHaveCount(2);
  await expect(board).toContainText('51人');
  await expect(board).toContainText('12人');
@@ -5052,14 +5052,14 @@ for (const sample of [
    await expect(page.locator('#v38Hero h1')).toContainText('明日 11月15日（日）のご案内');
    await expect(page.locator('#v38Today')).toContainText('明日の営業');
    await expect(page.locator('#v38Slots')).toContainText('11月15日（日）の受付予定');
-   await expect(page.locator('#v38Slots')).toContainText('明日7:00');
-   await expect(page.locator('#v38Slots')).toContainText('明日9:30');
+   await expect(page.locator('#v617TomorrowPlan [data-channel="web"] .v616-booking-hours')).toHaveText('7:00〜');
+   await expect(page.locator('#v617TomorrowPlan [data-channel="line"] .v616-booking-hours')).toHaveText('9:30〜');
    await expect(page.locator('#v38Slots')).not.toContainText('残り195人');
    await expect(page.locator('#v38Slots [data-v7-view="reception"],#v38Slots a[href*="airwait.jp"]')).toHaveCount(0);
    await expect(page.locator('#v38Slots .v38-crowd-card')).toHaveCount(0);
   }else{
    await expect(page.locator('#v38Hero h1')).not.toContainText('明日のご案内');
-   await expect(page.locator('#v38Slots')).not.toContainText('明日7:00');
+   await expect(page.locator('#v617TomorrowPlan')).toHaveCount(0);
   }
  });
 }
@@ -5371,7 +5371,7 @@ test('HOME groups published onsite 10:25,12:50,15:15 with WEB and forecasts agai
  await expect(sessions).toHaveCount(3,{timeout:18000});
  await expect(board.locator('.v615-forecast-value')).toHaveText(['91%','91%','65%'],{timeout:18000});
  await expect(board.locator('.v615-channel-count')).toHaveText(['0人','30人','0人','30人','61人','50人']);
- await expect(board.locator('.v615-channel-time')).toHaveText(['10:00','10:25頃','12:30','12:50頃','15:00','15:15頃']);
+ await expect(board.locator('.v615-channel-time')).toHaveCount(0);
  await expect(page.locator('#v616BookingChannels [data-channel="line"]')).toContainText('9:30〜');
  await expect(page.locator('#v615EssentialCrowd')).toHaveCount(0);
  await expect(page.locator('#v38Slots > p > a.v38-airwait-link[href*="airwait.jp"]')).toBeHidden();
@@ -5838,6 +5838,9 @@ for(const sample of [
   const slots=page.locator('#v38Slots'),plan=slots.locator('#v617TomorrowPlan');
   await expect(plan).toHaveAttribute('data-plan-profile',sample.key,{timeout:15000});
   await expect(plan.locator('.v617-plan-title')).toHaveText(sample.titles);
+  await expect(plan.locator('.v617-plan-count[data-planned="true"]')).toHaveText(Array(sample.key==='WEEKDAY_OTHER'?2:sample.titles.length*2).fill('—'));
+  await expect(plan.locator('.v617-plan-forecast strong')).toHaveText(Array(['SPECIAL_WEEKDAY','WEEKEND_HOLIDAY'].includes(sample.key)?sample.titles.length:0).fill('—'));
+  await expect(plan).not.toContainText(/10:25頃|12:50頃|15:15頃|受付開始前/);
   await expect(slots.locator('#v616BookingChannels [data-channel="web"]')).toHaveCount(sample.web?1:0);
   await expect(slots.locator('#v616BookingChannels [data-channel="line"]')).toHaveCount(sample.titles.length?1:0);
   await expect(slots.locator('#v616BookingChannels')).toHaveCount(sample.titles.length?1:0);
@@ -5966,4 +5969,28 @@ test('Official compact copy removes redundant guide and FAQ instructions while r
  await expect(page.locator('.cm-hub-head p,.cm-hub-eyebrow')).toHaveCount(0);
  await page.locator('#app>.cm-bottom-nav [data-v7-view="home"]').click();
  await expect(page.locator('.v38-home')).toBeVisible();
+});
+
+test('WEB booking link survives a cosmetic board refresh between pointerdown and pointerup',async({page})=>{
+ await installProduction(page);
+ await page.context().route('https://airwait.jp/**',route=>route.fulfill({status:200,contentType:'text/html',body:'<!doctype html><title>AirWAIT mock</title>'}));
+ await page.goto(BASE,{waitUntil:'domcontentloaded'});
+ const link=page.locator('#v613Board a[href*="airwait.jp"]').first();
+ await expect(link).toBeVisible();
+ await link.scrollIntoViewIfNeeded();
+ const rect=await link.boundingBox(),original=await link.elementHandle();
+ const popupPromise=page.waitForEvent('popup');
+ await page.mouse.move(rect.x+rect.width/2,rect.y+rect.height/2);
+ await page.mouse.down();
+ await page.evaluate(()=>{
+  const board=document.querySelector('#v613Board');
+  board.dataset.signature='qa-cosmetic-rebuild';
+  board.appendChild(document.createComment('qa-mutation'));
+ });
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ expect(await original.evaluate(e=>e.isConnected)).toBe(true);
+ await page.mouse.up();
+ const popup=await popupPromise;
+ await expect.poll(()=>popup.url()).toContain('airwait.jp/WCSP/storeDetail?storeNo=AKR2298124918');
+ await popup.close();
 });
