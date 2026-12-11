@@ -768,3 +768,25 @@ html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-activ
 @media(min-width:375px){
  html.boon-v4.boon-v5-mint body[data-environment="production"].v7-reception-active #app main.view.active .boon-v4-reception[data-boon-stage="3"] .rec-disclaimer ul{grid-template-columns:repeat(2,minmax(0,1fr))!important;column-gap:12px!important}
 }
+
+/* #236 playful accents: HOME and the play hub are the welcome space.
+   Keep information surfaces white, preserve geometry and booking contrast. */
+html.boon-v4.boon-v5-mint body[data-environment="production"].v38-home-active #app.app{
+ background:#E5F8F2!important;
+ background-image:radial-gradient(circle at 12% 18%,#B7F1DC 0,transparent 30%),linear-gradient(180deg,#D2F3E7 0%,#FFF9F1 88%)!important;
+}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v38-home-active #app :is(#v58DayZone,#v58SessionsZone,#v58TimerZone,#v59SlotsFold){
+ box-shadow:0 3px 0 #C9AC99,0 6px 12px #39282412!important;border-color:#C9AC99!important;border-radius:14px!important;
+}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v38-home-active #app #v58DayZone{border-top:3px solid #67CEBB!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v38-home-active #app #v58TimerZone{background:#FFFFFF!important;background-image:linear-gradient(110deg,#FFFFFF 62%,#D2F3E7 100%)!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v38-home-active #app :is(.v38-calendar-card,.v38-access-card,.v38-timeguide-cta){box-shadow:0 2px 0 #C9AC99!important;border-radius:13px!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"].v38-home-active #app #v615SessionBoard :is(a[href],button:not(:disabled)).v615-channel-action{box-shadow:0 2px 0 #166D66!important;border-radius:10px!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"] #app main.view.active .cm-hub:has(.cm-hub-list a[href*="asoquest/"]) .cm-hub-head{
+ background:#D2F3E7!important;background-image:radial-gradient(circle at 94% 12%,#B7F1DC 0,transparent 48%),linear-gradient(135deg,#D2F3E7,#FFFFFF)!important;color:#392824!important;border:1px solid #67CEBB!important;border-radius:16px!important;box-shadow:0 3px 0 #166D66!important;
+}
+html.boon-v4.boon-v5-mint body[data-environment="production"] #app main.view.active .cm-hub:has(.cm-hub-list a[href*="asoquest/"]) .cm-hub-head :is(h1,p,span){color:#392824!important}
+html.boon-v4.boon-v5-mint body[data-environment="production"] #app main.view.active .cm-hub:has(.cm-hub-list a[href*="asoquest/"]) .cm-hub-list>.cm-hub-row{
+ border-color:#67CEBB!important;border-radius:14px!important;box-shadow:0 3px 0 #C9AC99!important;
+}
+html.boon-v4.boon-v5-mint body[data-environment="production"] #app main.view.active .cm-hub:has(.cm-hub-list a[href*="asoquest/"]) .cm-hub-list>.cm-hub-row:nth-child(odd) .cm-hub-icon{background:#166D66!important;color:#FFFFFF!important}

@@ -5886,3 +5886,65 @@ test('HOME does not leave a fresh crowd cache stuck in an unverified public boar
  await expect(page.locator('#v38Slots')).not.toContainText('最新の受付枠を確認できませんでした');
  expect(reads).toBe(1);
 });
+
+test('Call number list recovers automatically from a transient failure without showing unverified numbers',async({page})=>{
+ await installProduction(page);
+ let reads=0;
+ await page.route(url=>url.searchParams.get('action')==='boardStatus',route=>{
+  reads++;
+  return route.fulfill({status:reads===1?503:200,contentType:'application/json',body:JSON.stringify(reads===1?{ok:false,error:'TEMPORARY_UNAVAILABLE'}:{ok:true,stale:false,businessDate:'2026-10-03',fetchedAt:'2026-10-03T03:00:00.000Z',slots:[{label:'本日の呼出状況',rows:[{number:'1234',state:'calling'}]}]})});
+ });
+ await page.goto(BASE+'?view=callstatus',{waitUntil:'domcontentloaded'});
+ const panel=page.locator('#csNumberList');
+ await expect(panel.locator('#csNumberListNotice')).toContainText('番号一覧を更新できませんでした');
+ await expect(panel.locator('.cs-number-chip')).toHaveCount(0);
+ await expect(panel.locator('.cs-number-chip')).toHaveCount(1,{timeout:15000});
+ await expect(panel).toContainText('1234');expect(reads).toBe(2);
+});
+
+test('Call number list distinguishes a verified empty or closed board from malformed data',async({page})=>{
+ await installProduction(page);let reads=0;
+ await page.route(url=>url.searchParams.get('action')==='boardStatus',route=>{
+  reads++;
+  return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,stale:false,businessDate:'2026-10-03',fetchedAt:'2026-10-03T03:00:00.000Z',isClosed:reads===2,slots:reads===1?[{label:'10:00',rows:[{number:'1234',state:'done'}]}]:reads===2?[]:[{label:'10:00'}]})});
+ });
+ await page.goto(BASE+'?view=callstatus',{waitUntil:'domcontentloaded'});
+ const panel=page.locator('#csNumberList');
+ await expect(panel.locator('#csNumberListNotice')).toContainText('現在、呼出中・待機中の番号はありません');
+ await expect(panel.locator('.cs-number-chip')).toHaveCount(0);
+ await panel.locator('#csNumberListRefresh').click();
+ await expect.poll(()=>reads).toBe(2);
+ await expect(panel.locator('#csNumberListRefresh')).toBeEnabled();
+ await expect(panel.locator('#csNumberListNotice')).toContainText('現在、呼出中・待機中の番号はありません');
+ await panel.locator('#csNumberListRefresh').click();
+ await expect(panel.locator('#csNumberListNotice')).toContainText('最新の番号を確認できません');
+});
+
+test('Call number list respects a throttled public board and cannot be manually spammed',async({page})=>{
+ await installProduction(page);let reads=0;
+ await page.route(url=>url.searchParams.get('action')==='boardStatus',route=>{
+  reads++;
+  return route.fulfill({status:429,headers:{'Retry-After':'invalid'},contentType:'application/json',body:'{"ok":false,"error":"RATE_LIMITED"}'});
+ });
+ await page.goto(BASE+'?view=callstatus',{waitUntil:'domcontentloaded'});
+ const panel=page.locator('#csNumberList');
+ await expect(panel.locator('#csNumberListNotice')).toContainText('通信が集中しています');
+ await expect(panel.locator('#csNumberListRefresh')).toBeDisabled();
+ await expect(panel.locator('.cs-number-chip')).toHaveCount(0);
+ await panel.locator('#csNumberListRefresh').evaluate(e=>e.click());
+ await page.waitForTimeout(300);
+ expect(reads).toBe(1);
+});
+
+test('Call number list communicates a slow response without aborting a valid delayed board',async({page})=>{
+ await installProduction(page);let reads=0;
+ await page.route(url=>url.searchParams.get('action')==='boardStatus',async route=>{
+  reads++;await new Promise(r=>setTimeout(r,3800));
+  return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,stale:false,businessDate:'2026-10-03',fetchedAt:'2026-10-03T03:00:00.000Z',slots:[{label:'10:00',rows:[{number:'1234',state:'waiting'}]}]})});
+ });
+ await page.goto(BASE+'?view=callstatus',{waitUntil:'domcontentloaded'});
+ const panel=page.locator('#csNumberList');
+ await expect(panel.locator('#csNumberListNotice')).toContainText('通信に時間がかかっています');
+ await expect(panel.locator('.cs-number-chip')).toHaveCount(1);
+ await expect(panel).toContainText('1234');expect(reads).toBe(1);
+});
