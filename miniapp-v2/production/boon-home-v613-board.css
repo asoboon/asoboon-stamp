@@ -914,3 +914,26 @@ html body #app #v615AirwaitAudit .v615-audit-caution{display:block;color:#528C85
 #v38Slots .v617-plan-rows[data-dual="false"] .v617-plan-state{grid-row:1}
 #v38Slots .v617-plan-note{margin:0!important;color:#785548;font-size:11px;line-height:1.45}
 @media(max-width:350px){#v38Slots .v617-plan-row{gap:3px 5px;padding:6px}#v38Slots .v617-plan-state{max-width:80px}}
+
+/* #236 first integration slice: native verified session actions, compact rows.
+   No viewport clipping or new actions. Retain all static pending/full labels. */
+html.boon-v4.boon-v5-mint body.v38-home-active #app #v615SessionBoard {gap:0!important;border:1px solid #D6E9E2!important;border-radius:12px!important;background:#fff!important}
+html.boon-v4.boon-v5-mint body.v38-home-active #app #v615SessionBoard .v615-session{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,2.65fr)!important;align-items:center!important;gap:5px!important;padding:6px!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;min-width:0!important}
+html.boon-v4.boon-v5-mint body.v38-home-active #app #v615SessionBoard .v615-session+.v615-session{border-top:1px solid #E5D6C9!important}
+html.boon-v4.boon-v5-mint body.v38-home-active #app #v615SessionBoard .v615-session-head{display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:2px!important;min-width:0!important}
+html.boon-v4.boon-v5-mint body.v38-home-active #app #v615SessionBoard .v615-session-title{white-space:normal!important;overflow-wrap:anywhere!important;color:#392824!important;font-size:15px!important;line-height:1.25!important}
+html.boon-v4.boon-v5-mint body.v38-home-active #app #v615SessionBoard .v615-session-forecast{flex-direction:column!important;align-items:flex-start!important;gap:1px!important;white-space:normal!important}
+html.boon-v4.boon-v5-mint body.v38-home-active #app #v615SessionBoard .v615-forecast-label{color:#785548!important;font-size:11px!important;overflow-wrap:anywhere!important}
+html.boon-v4.boon-v5-mint body.v38-home-active #app #v615SessionBoard .v615-forecast-value{color:#166D66!important;font-size:17px!important;font-variant-numeric:tabular-nums}
+html.boon-v4.boon-v5-mint body.v38-home-active #app #v615SessionBoard .v615-forecast-track{display:none!important}
+html.boon-v4.boon-v5-mint body.v38-home-active #app #v615SessionBoard .v615-channels{align-items:stretch!important;gap:5px!important}
+html.boon-v4.boon-v5-mint body.v38-home-active #app #v615SessionBoard .v615-channel{padding:3px!important;border:0!important;border-radius:8px!important;background:#F4F8F6!important;align-items:stretch!important;justify-content:center!important;gap:1px!important}
+html.boon-v4.boon-v5-mint body.v38-home-active #app #v615SessionBoard .v615-channel.v618-actionable{background:transparent!important}
+html.boon-v4.boon-v5-mint body.v38-home-active #app #v615SessionBoard .v615-channel-name{color:#392824!important;font-size:11px!important;line-height:1.25!important;overflow-wrap:anywhere!important}
+html.boon-v4.boon-v5-mint body.v38-home-active #app #v615SessionBoard .v615-channel-count{color:#392824!important;font-size:18px!important;font-variant-numeric:tabular-nums;margin:0!important;overflow-wrap:anywhere!important}
+html.boon-v4.boon-v5-mint body.v38-home-active #app #v615SessionBoard .v615-channel-time{color:#392824!important;font-size:12px!important;line-height:1.2!important;margin:0!important;overflow-wrap:anywhere!important}
+html.boon-v4.boon-v5-mint body.v38-home-active #app #v615SessionBoard .v618-number-action{position:relative!important;display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:center!important;min-height:48px!important;min-width:44px!important;height:auto!important;gap:1px!important;padding:4px 15px 4px 5px!important;margin:0!important;border:1px solid #166D66!important;border-radius:8px!important;background:#D2F3E7!important;color:#392824!important;text-align:left!important;box-shadow:none!important}
+html.boon-v4.boon-v5-mint body.v38-home-active #app #v615SessionBoard .v618-number-action::after{content:'›';position:absolute;right:4px;top:50%;transform:translateY(-50%);font-size:18px;line-height:1;color:#166D66;font-weight:900;pointer-events:none}
+html.boon-v4.boon-v5-mint body.v38-home-active #app #v615SessionBoard .v618-number-action[href]::after{content:'↗';font-size:13px}
+html.boon-v4.boon-v5-mint body.v38-home-active #app #v615SessionBoard .v615-channel-action:not(.v618-number-action):is(small,span){min-height:0!important;padding:0!important;border:0!important;background:transparent!important;color:#785548!important;line-height:1.25!important}
+html.boon-v4.boon-v5-mint body.v38-home-active #app #v615SessionBoard .v615-channel-action:is(button,a):focus-visible{outline:3px solid #166D66!important;outline-offset:2px!important}

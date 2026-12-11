@@ -299,6 +299,19 @@ function buildPublicBoard(){
    // Each channel has its own entry clock, distinct from the opening clock.
    cell.querySelector('.v615-channel-time')?.remove();
    cell.appendChild(elem('small','v615-channel-time',metadata.entry));
+   // Design #236: compact the verified count and entry time into the existing
+   // native action. This only moves presentation nodes; do not create links,
+   // change eligibility, reuse stale numbers or alter ticket issuance.
+   const action=cell.querySelector(':scope > :is(a.v615-channel-action[href],button.v615-channel-action:not([disabled]))');
+   const count=cell.querySelector(':scope > .v615-channel-count');
+   const time=cell.querySelector(':scope > .v615-channel-time');
+   if(action&&count&&time&&publicCount(validSlot?.slot)>0){
+    const label=action.getAttribute('aria-label')||action.textContent.trim();
+    action.setAttribute('aria-label',[label,metadata.entry,count.textContent].join(' / '));
+    action.replaceChildren(count,time);
+    action.classList.add('v618-number-action');
+    cell.classList.add('v618-actionable');
+   }
    cells.appendChild(cell);
   }
   if(!group.web||!group.line)cells.classList.add('v615-single-channel');
