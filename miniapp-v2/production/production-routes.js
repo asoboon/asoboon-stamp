@@ -17,7 +17,7 @@ const SUBMIT_WATCHDOG_MS=120000;
 const PENDING_TTL_MS=24*60*60*1000;
 // Shared with HOME. Do not reuse its long-lived cached numbers for booking.
 const CROWD_CACHE_KEY='asoboon_v2_crowd_snapshot_production_v1';
-const CROWD_FRESH_MS=30000;
+const CROWD_FRESH_MS=90000; // same verified freshness window as the public HOME board
 const CROWD_MANUAL_COOLDOWN_MS=20000;
 // Exact AirWAIT LINE/onsite pool names; WEB IDs MUST NOT be substituted.
 const LINE_REMAINING_NAMES=Object.freeze({
@@ -393,7 +393,7 @@ function readLineRemaining(waitTypeId){
  const value=Number(raw);
  if(!Number.isSafeInteger(value)||value<0||value>350)return null;
  // Only an explicit verified 0 is safe: previous Workers turned null into 0.
- if(value===0&&row.remainingVerified!==true)return null;
+ if(row.remainingVerified===false||(value===0&&row.remainingVerified!==true))return null;
  return value;
 }
 function updateRemainingInfo(){
@@ -401,7 +401,7 @@ function updateRemainingInfo(){
  if(!panel||!note)return;
  panel.hidden=PRODUCTION_TEST_DISABLED||!S.day||S.day.isClosed||!S.slots.length;
  if(panel.hidden)return;
- const known=Array.isArray(remainingDetails);
+ const known=S.slots.some(s=>readLineRemaining(s.waitTypeId)!==null);
  note.textContent=remainingLoading?'LINE受付の残り人数を確認中…'
    :known?'LINE受付の残り目安 ／ '+nowJstTime(remainingCheckedAt)+' 確認'
    :'残り人数を確認できません。回は選択できます。';
@@ -424,19 +424,21 @@ async function loadRemaining({force=false,generation=S.generation}={}){
  if(E.environment!=='production'||PRODUCTION_TEST_DISABLED||remainingLoading||!S.day||S.day.isClosed||!S.slots.length||!sameReceptionView()||S.busy||S.locked)return;
  if(!force){
    const cached=cachedRemaining();
-   if(cached){remainingDetails=cached.details;remainingCheckedAt=cached.savedAt;renderSlots();updateRemainingInfo();return}
+   if(cached){remainingDetails=cached.details;remainingCheckedAt=cached.savedAt;if(S.slots.some(s=>readLineRemaining(s.waitTypeId)!==null)){renderSlots();updateRemainingInfo();return}}
  }
  // A booking is never disabled based on a display-only crowd snapshot.
  remainingLoading=true;remainingLastAttempt=performance.now();updateRemainingInfo();
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),8000);
  try{
-   const url=new URL(String(E.backendUrl));url.searchParams.set('action','crowdRemaining');
+   const url=new URL(String(E.backendUrl));url.searchParams.set('action','crowdRemaining');if(force)url.searchParams.set('refresh','manual');
    const response=await fetch(url,{method:'GET',credentials:'omit',cache:'no-store',signal:ctrl.signal});
    const data=await response.json();
    if(!response.ok||data?.ok!==true||data?.stale===true||!Array.isArray(data.observedDetails))throw Error('CROWD_UNAVAILABLE');
    if(generation!==S.generation||!sameReceptionView())return;
+   const fetchedAt=data.fetchedAt==null?Date.now():Date.parse(data.fetchedAt);
+   if(!Number.isFinite(fetchedAt)||fetchedAt>Date.now()+5000||Date.now()-fetchedAt>CROWD_FRESH_MS)throw Error('CROWD_STALE');
    remainingDetails=data.observedDetails;
-   remainingCheckedAt=Date.now();
+   remainingCheckedAt=fetchedAt;
  }catch{
    if(generation!==S.generation||!sameReceptionView())return;
    // Never preserve stale counts after an unsuccessful fresh request.
@@ -504,7 +506,7 @@ async function boot(){
 
   S.canCreate=Boolean(lineOK&&dayOK&&gatewayOK&&E.featureFlags?.receptionCreate===true&&healthSupportsOfficialDevelop(S.health));
   S.slots=buildSlots(S.waitTypes);if(PRODUCTION_TEST_DISABLED&&S.slots.length===1)S.slot=S.slots[0];renderSlots();renderForm();
-  if(dayOK&&gatewayOK&&lineOK&&lineReceptionOpenNow()&&!S.day?.isClosed&&!PRODUCTION_TEST_DISABLED&&S.slots.length)void loadRemaining({generation:gen});
+  if(dayOK&&gatewayOK&&lineReceptionOpenNow()&&!S.day?.isClosed&&!PRODUCTION_TEST_DISABLED&&S.slots.length)void loadRemaining({generation:gen});
   const pending=recoverablePending();
   if(pending?.requestId&&lineOK&&dayOK&&gatewayOK){S.locked=true;renderForm();status('前回の受付結果を確認しています。新しい受付は行わないでください。','warn');void recoverAmbiguous(String(pending.requestId));return}
   if(dayOK&&!S.day?.isClosed&&!lineReceptionOpenNow()&&!PRODUCTION_TEST_DISABLED){S.canCreate=false;renderSlots();renderForm();status(lineReceptionClosedText(),'warn');scheduleLineOpen();return}
@@ -582,6 +584,7 @@ window.ASOBOON_V2_RECEPTION=Object.freeze({version:'2.1.0-dispatch-proof',render
    Deliberately uses only a verified reservationStatus response; no extra calls. */
 (()=>{'use strict';
 const ROUNDS=Object.freeze({
+ '0023':{start:'10:00'}, // regular weekday walk-in, only when actually waiting
  '0029':{start:'10:00',cutoff:'12:00'},
  '0031':{start:'12:30',cutoff:'14:30'},
  '0033':{start:'15:00'},
@@ -612,9 +615,9 @@ function fmt(minutes){
  return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
 }
 function predict(status,nowEpoch=Date.now()){
- if(status?.ok!==true||status.found!==true||status.state!=='waiting')return null;
+ if(status?.ok!==true||status.found!==true||status.state!=='waiting'||status.queueScope==='unverified')return null;
  const round=ROUNDS[String(status.waitTypeId||'')];
- if(!round)return null; // Includes immediate reception: no forecast.
+ if(!round)return null; // Unknown/non-LINE pools are not estimated.
  const ahead=status.aheadCount,rank=status.queueRank,total=status.activeCount;
  if(!Number.isSafeInteger(ahead)||ahead<0||!Number.isSafeInteger(rank)||rank<=0
     ||!Number.isSafeInteger(total)||total<rank)return null;
@@ -734,13 +737,13 @@ function pageHtml(){return `<section class="page-card cs-page"><div class="page-
   </div>
   <p id="csForecastNote" class="cs-forecast-note">順番からの参考予測です。実際の呼出時刻は前後します。</p>
 </section>
-<details id="csNumberList" class="cs-number-list">
- <summary><span class="cs-number-list-summary"><strong id="csNumberListTitle">受付番号一覧</strong><small id="csNumberListHint">呼出中・待機中の番号を見る</small></span><span class="cs-number-list-chevron" aria-hidden="true">⌄</span></summary>
- <div class="cs-number-list-body"><p id="csNumberListNotice" class="cs-number-list-notice" role="status" aria-live="polite">開くと最新の受付番号を確認します。</p>
+<section id="csNumberList" class="cs-number-list" aria-labelledby="csNumberListTitle">
+ <header class="cs-number-list-header"><strong id="csNumberListTitle">受付番号一覧</strong></header>
+ <div class="cs-number-list-body"><p id="csNumberListNotice" class="cs-number-list-notice" role="status" aria-live="polite">最新の受付番号を確認しています。</p>
  <div id="csNumberListGroups" class="cs-number-list-groups"></div>
  <div class="cs-number-list-footer"><small id="csNumberListTime">—</small><button id="csNumberListRefresh" type="button">↻ 更新</button></div>
  </div>
-</details>
+</section>
 <div class="cs-meta"><span>最終確認</span><strong id="csChecked">—</strong></div>
 <div id="csHeartbeat" class="cs-heartbeat" role="status" aria-live="off"><span class="cs-heartbeat-dot" aria-hidden="true"></span><span id="csHeartbeatLabel">自動更新を準備しています</span></div>
 <button id="csRefresh" class="cs-refresh" type="button">↻ 今すぐ更新</button>
@@ -1240,11 +1243,11 @@ function renderNumberList(data){
 }
 function scheduleNumberList(gen){
  if(numberListTimer){clearTimeout(numberListTimer);numberListTimer=0}
- if(gen!==numberListGeneration||!$('csNumberList')?.open||document.hidden)return;
+ if(gen!==numberListGeneration||!$('csNumberList')||document.hidden)return;
  numberListTimer=setTimeout(()=>{numberListTimer=0;void refreshNumberList()},NUMBER_LIST_REFRESH_MS);
 }
 async function refreshNumberList(){
- const panel=$('csNumberList');if(!panel?.open||numberListBusy||document.hidden)return;
+ const panel=$('csNumberList');if(!panel||numberListBusy||document.hidden)return;
  const gen=numberListGeneration;
  numberListBusy=true;
  if(numberListTimer){clearTimeout(numberListTimer);numberListTimer=0}
@@ -1265,10 +1268,10 @@ async function refreshNumberList(){
   const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(p=>[p.type,p.value]));
   const today=parts.year+'-'+parts.month+'-'+parts.day;
   if(data?.ok!==true||data.stale===true||data.isClosed===true||!Array.isArray(data.slots)||String(data.businessDate||'')!==today||!Number.isFinite(at)||Math.abs(Date.now()-at)>60000)throw Error('BOARD_NOT_VERIFIED');
-  if(gen!==numberListGeneration||!$('csNumberList')?.open)return;
+  if(gen!==numberListGeneration||!$('csNumberList'))return;
   renderNumberList(data);
  }catch(e){
-  if(gen!==numberListGeneration||!$('csNumberList')?.open)return;
+  if(gen!==numberListGeneration||!$('csNumberList'))return;
   if(groups)groups.replaceChildren();
   if(notice){notice.hidden=false;notice.textContent=String(e?.message||'')==='BOARD_NOT_VERIFIED'?labels.stale:labels.failed}
  }finally{
@@ -1285,18 +1288,16 @@ async function refreshNumberList(){
 function mountNumberList(){
  stopNumberList();
  const panel=$('csNumberList');if(!panel)return;
- panel.open=false;numberListReset();
+ numberListReset();
  const labels=numberListLabels();
  if($('csNumberListTitle'))$('csNumberListTitle').textContent=labels.title;
  if($('csNumberListHint'))$('csNumberListHint').textContent=labels.hint;
  if($('csNumberListRefresh'))$('csNumberListRefresh').textContent=labels.refresh;
- if(panel.dataset.bound==='1')return;
- panel.dataset.bound='1';
- panel.addEventListener('toggle',()=>{
-  if(panel.open){void refreshNumberList()}
-  else{stopNumberList();numberListReset()}
- });
- $('csNumberListRefresh')?.addEventListener('click',()=>void refreshNumberList());
+ if(panel.dataset.bound!=='1'){
+  panel.dataset.bound='1';
+  $('csNumberListRefresh')?.addEventListener('click',()=>void refreshNumberList());
+ }
+ void refreshNumberList();
 }
 function mountCallstatus(){
   setCallVisualTone('loading');
@@ -1363,7 +1364,7 @@ window.addEventListener('asoboon:language-changed',()=>{
  if($('csNumberListTitle'))$('csNumberListTitle').textContent=labels.title;
  if($('csNumberListHint'))$('csNumberListHint').textContent=labels.hint;
  if($('csNumberListRefresh'))$('csNumberListRefresh').textContent=labels.refresh;
- if(panel.open){stopNumberList();void refreshNumberList()}else numberListReset();
+ stopNumberList();void refreshNumberList();
 });
 document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='hidden'){
@@ -1373,7 +1374,7 @@ document.addEventListener('visibilitychange',()=>{
     if(heartbeatTimer){clearInterval(heartbeatTimer);heartbeatTimer=0}
     nextPollAt=0;return;
   }
-  if($('csState')){startHeartbeat();void refreshStatus();if($('csNumberList')?.open){stopNumberList();void refreshNumberList()}}
+  if($('csState')){startHeartbeat();void refreshStatus();if($('csNumberList')){stopNumberList();void refreshNumberList()}}
 });
 window.ASOBOON_V2_CALLSTATUS=Object.freeze({
   version:'1.9.0-stop-canceled-receipt',

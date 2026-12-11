@@ -39,7 +39,7 @@ test('never estimate from canceled, already called, or ambiguous/old/unknown dat
  assert.equal(f.predict({...s,found:false},now),null);
  assert.equal(f.predict({...s,aheadCount:null},now),null);
  assert.equal(f.predict({...s,queueRank:null},now),null);
- assert.equal(f.predict({...s,waitTypeId:'0023'},now),null);
+ assert.equal(f.predict({...s,queueScope:'unverified'},now),null);
  assert.equal(f.predict({...s,waitTypeId:'0030'},now),null); // WEB pool is not current LINE reception
  assert.equal(f.predict({...s,businessDate:'2026-10-02'},now),null);
  assert.equal(f.predict({...s,checkedAt:now-4*60*1000},now),null);
@@ -59,4 +59,12 @@ test('client confirmation relies on same-day local check and independent server 
  const server=readFileSync('miniapp-v2/backend/production-gateway.js','utf8');
  assert.match(server,/if \(!requestedDate \|\| requestedDate !== serverDate\) throw apiError\('OPERATIONAL_DATE_MISMATCH'/);
  assert.match(server,/enforceReceptionHours\(day, mode, waitTypeId\)/);
+});
+
+test('regular weekday immediate-entry queue gets an approximate clock only for verified waiting',()=>{
+ const f=api(),s=fixture({time:'09:45',waitTypeId:'0023',ahead:8,rank:9,total:20});
+ assert.equal(f.predict(s,s.checkedAt).clock,'10:00');
+ assert.equal(f.predict(s,s.checkedAt).prestart,true);
+ const later=fixture({time:'11:30',waitTypeId:'0023',ahead:8,rank:9,total:20});
+ assert.equal(f.predict(later,later.checkedAt).clock,'11:30');
 });

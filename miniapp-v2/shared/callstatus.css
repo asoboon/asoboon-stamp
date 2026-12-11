@@ -71,3 +71,8 @@
 .cs-number-list-footer button:disabled{opacity:.65}
 @media(max-width:350px){.cs-number-list-body{padding:0 8px 8px}.cs-number-chip-grid{grid-template-columns:repeat(auto-fill,minmax(62px,1fr))}.cs-number-list-footer{align-items:flex-start;flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){.cs-number-list-chevron{transition:none}.cs-number-list-notice.is-checking:before{animation:none}}
+
+/* Always expanded public number list; no nested scroll or accordion. */
+.cs-number-list-header{padding:10px 12px;color:#166D66;font-weight:900;font-size:15px;line-height:1.35}
+.cs-number-list-groups{max-height:none;overflow:visible;overscroll-behavior:auto}
+.cs-number-list-footer button{min-height:44px}

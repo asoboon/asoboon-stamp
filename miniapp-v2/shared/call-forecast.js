@@ -2,6 +2,7 @@
    Deliberately uses only a verified reservationStatus response; no extra calls. */
 (()=>{'use strict';
 const ROUNDS=Object.freeze({
+ '0023':{start:'10:00'}, // regular weekday walk-in, only when actually waiting
  '0029':{start:'10:00',cutoff:'12:00'},
  '0031':{start:'12:30',cutoff:'14:30'},
  '0033':{start:'15:00'},
@@ -32,9 +33,9 @@ function fmt(minutes){
  return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
 }
 function predict(status,nowEpoch=Date.now()){
- if(status?.ok!==true||status.found!==true||status.state!=='waiting')return null;
+ if(status?.ok!==true||status.found!==true||status.state!=='waiting'||status.queueScope==='unverified')return null;
  const round=ROUNDS[String(status.waitTypeId||'')];
- if(!round)return null; // Includes immediate reception: no forecast.
+ if(!round)return null; // Unknown/non-LINE pools are not estimated.
  const ahead=status.aheadCount,rank=status.queueRank,total=status.activeCount;
  if(!Number.isSafeInteger(ahead)||ahead<0||!Number.isSafeInteger(rank)||rank<=0
     ||!Number.isSafeInteger(total)||total<rank)return null;

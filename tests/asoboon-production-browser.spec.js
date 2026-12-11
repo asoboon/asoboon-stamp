@@ -4532,7 +4532,7 @@ test('HOME removes extra reception-slot and arrival-hint captions without changi
  await expect(board).toContainText('12人');
 });
 
-test('Call route ticket list is lazy and removes canceled, completed, and disappeared numbers on refresh',async({page})=>{
+test('Call route ticket list is always expanded and removes canceled, completed, and disappeared numbers on refresh',async({page})=>{
  await installProduction(page);
  let count=0;
  await page.route(url=>url.searchParams.get('action')==='boardStatus',async route=>{
@@ -4549,9 +4549,9 @@ test('Call route ticket list is lazy and removes canceled, completed, and disapp
   ]})});
  });
  await page.goto(BASE+'?view=callstatus',{waitUntil:'domcontentloaded'});
- const panel=page.locator('#csNumberList');await expect(panel).toBeVisible();await expect(panel).not.toHaveAttribute('open','');
- expect(count).toBe(0);
- await panel.locator('summary').click();
+ const panel=page.locator('#csNumberList');await expect(panel).toBeVisible();
+ await expect(panel.locator('summary')).toHaveCount(0);
+ await expect.poll(()=>count).toBe(1);
  await expect(panel.locator('.cs-number-chip')).toHaveCount(5,{timeout:15000});
  await expect(panel).toContainText('1002');
  await expect(panel).toContainText('1005');
@@ -4566,8 +4566,7 @@ test('Call route ticket list is lazy and removes canceled, completed, and disapp
  await expect(panel).not.toContainText('1002');
  await expect(panel.locator('.cs-number-session')).toHaveCount(1);
  for(const width of [320,390,430]){await page.setViewportSize({width,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)}
- await panel.locator('summary').click();
- await expect(panel.locator('.cs-number-chip')).toHaveCount(0);
+ await expect(panel.locator('.cs-number-chip')).toHaveCount(1);
 });
 
 test('Call route ticket list fails closed on stale or unavailable AirWAIT board data',async({page})=>{
@@ -4579,7 +4578,7 @@ test('Call route ticket list fails closed on stale or unavailable AirWAIT board 
   else await route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({ok:false,error:'TEST_UNAVAILABLE'})});
  });
  await page.goto(BASE+'?view=callstatus',{waitUntil:'domcontentloaded'});
- const panel=page.locator('#csNumberList');await panel.locator('summary').click();
+ const panel=page.locator('#csNumberList');await expect(panel).toBeVisible();
  await expect(panel.locator('#csNumberListNotice')).toContainText('最新の番号を確認できません',{timeout:15000});
  await expect(panel.locator('.cs-number-chip')).toHaveCount(0);
  await panel.locator('#csNumberListRefresh').click();
@@ -5740,6 +5739,7 @@ for (const size of [{width:390,height:844},{width:375,height:667},{width:320,hei
    await page.evaluate(()=>{document.documentElement.style.scrollBehavior='auto';window.scrollTo(0,0)});
    const button=page.locator(selector);
    await expect(button).toBeVisible();
+   for(const selector of ['.v13-after-reception','#recDay','.v26-people-head'])await expect(page.locator(selector)).toBeHidden();
    const m=await button.evaluate(el=>{
     const r=el.getBoundingClientRect();
     const cx=r.left+r.width/2,cy=r.top+r.height/2;
