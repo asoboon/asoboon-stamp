@@ -4,7 +4,8 @@ const BASE=new URL('./assets/call-voice/',document.currentScript.src);
 let ctx=null,buffer=null,index=null,loading=null,lastError='',started=0,completed=0;
 let activeSources=[],callFinish=null,output=null;
 let trustedGesture=false,automaticStart=false,audioStatus='loading',callLoadFailed=false,announcementLoadFailed=false;
-const GAIN=2,MIN_GAP=30000,MAX_GAP=60000;
+const GAIN=2,MIN_GAP=30000,MAX_GAP=60000,ANNOUNCEMENT_COUNT=10;
+let announcementFast=false;
 let announcementBuffers=[],announcementLoading=null,announcementSource=null,announcementAllowed=false,announcementFreshUntil=0,announcementTimer=0,announcementBag=[],lastAnnouncement=-1,announcementPlayed=0,announcementInterrupted=0,callReserved=false;
 function connect(source){
  if(!output){const gain=ctx.createGain();gain.gain.value=GAIN;const limiter=ctx.createDynamicsCompressor();limiter.threshold.value=-3;limiter.knee.value=0;limiter.ratio.value=20;limiter.attack.value=.001;limiter.release.value=.08;gain.connect(limiter);limiter.connect(ctx.destination);output=gain}
@@ -18,7 +19,8 @@ function stopAnnouncement(){
 }
 function delayAnnouncement(){
  clearTimeout(announcementTimer);
- announcementTimer=setTimeout(tickAnnouncement,MIN_GAP+Math.random()*(MAX_GAP-MIN_GAP));
+ const scale=announcementFast?1/3:1;
+ announcementTimer=setTimeout(tickAnnouncement,(MIN_GAP+Math.random()*(MAX_GAP-MIN_GAP))*scale);
 }
 function announcementReady(){
  const fx=window.ASOBOON_BOARD_ANIMATIONS?.getDiagnostics?.();
@@ -26,7 +28,7 @@ function announcementReady(){
 }
 function chooseAnnouncement(){
  if(!announcementBag.length){
-  announcementBag=Array.from({length:9},(_,i)=>i);
+  announcementBag=Array.from({length:ANNOUNCEMENT_COUNT},(_,i)=>i);
   for(let i=announcementBag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[announcementBag[i],announcementBag[j]]=[announcementBag[j],announcementBag[i]]}
   if(announcementBag[0]===lastAnnouncement)[announcementBag[0],announcementBag[1]]=[announcementBag[1],announcementBag[0]];
  }
@@ -36,7 +38,7 @@ async function preloadAnnouncements(){
  if(announcementLoading)return announcementLoading;
  announcementLoading=(async()=>{
   const c=context();
-  const responses=await Promise.all(Array.from({length:9},(_,i)=>fetch(new URL('announcements/'+String(i+1).padStart(2,'0')+'.mp3?v=20261206b',BASE))));
+  const responses=await Promise.all(Array.from({length:ANNOUNCEMENT_COUNT},(_,i)=>fetch(new URL('announcements/'+String(i+1).padStart(2,'0')+'.mp3?v=20261206b',BASE))));
   if(responses.some(r=>!r.ok))throw Error('announcement assets unavailable');
   announcementBuffers=await Promise.all(responses.map(async r=>c.decodeAudioData(await r.arrayBuffer())));
   announcementLoadFailed=false;update();
@@ -45,8 +47,8 @@ async function preloadAnnouncements(){
 }
 function tickAnnouncement(){
  if(!announcementAllowed)return;
- if(announcementBuffers.length!==9)void preloadAnnouncements();
- if(!announcementReady()||announcementSource||announcementBuffers.length!==9){delayAnnouncement();return}
+ if(announcementBuffers.length!==ANNOUNCEMENT_COUNT)void preloadAnnouncements();
+ if(!announcementReady()||announcementSource||announcementBuffers.length!==ANNOUNCEMENT_COUNT){delayAnnouncement();return}
  const i=chooseAnnouncement();
  try{
   const source=ctx.createBufferSource();source.buffer=announcementBuffers[i];connect(source);
@@ -55,11 +57,11 @@ function tickAnnouncement(){
   source.start();
  }catch(e){lastError=String(e.message||e);stopAnnouncement();delayAnnouncement()}
 }
-function setAnnouncementContext(allowed){
- const was=announcementAllowed;announcementAllowed=!!allowed;
+function setAnnouncementContext(allowed,fast=false){
+ const was=announcementAllowed,changed=announcementFast!==!!fast;announcementAllowed=!!allowed;announcementFast=!!fast;
  announcementFreshUntil=allowed?Date.now()+25000:0;
  if(!allowed){clearTimeout(announcementTimer);stopAnnouncement()}
- else {if(announcementBuffers.length!==9)void preloadAnnouncements();if(!was)delayAnnouncement()}
+ else {if(announcementBuffers.length!==ANNOUNCEMENT_COUNT)void preloadAnnouncements();if((!was||changed)&&!announcementSource&&!callReserved&&!document.hidden)delayAnnouncement()}
  update();
 }
 function reserveCall(){callReserved=true;stopAnnouncement();clearTimeout(announcementTimer)}
@@ -90,7 +92,7 @@ function plan(value){
 function update(){
  const running=ctx?.state==='running';
  if(running&&!trustedGesture&&!window.navigator?.userActivation?.hasBeenActive)automaticStart=true;
- const assetsReady=!!buffer&&(!announcementAllowed||announcementBuffers.length===9);
+ const assetsReady=!!buffer&&(!announcementAllowed||announcementBuffers.length===ANNOUNCEMENT_COUNT);
  const footer=document.querySelector('.board-footer');
  if(footer)footer.dataset.audioReady=String(running&&!!buffer);
  audioStatus=!running&&ctx?'blocked':callLoadFailed||announcementLoadFailed?'error':!assetsReady?'loading':automaticStart?'auto':'manual';
@@ -159,6 +161,6 @@ function mount(){
 for(const event of ['pointerdown','pointerup','keydown','touchend'])document.addEventListener(event,unlockAudio,{capture:true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){silence();stopAnnouncement();clearTimeout(announcementTimer)}else {unlockAudio();if(announcementAllowed)delayAnnouncement()}});
 window.addEventListener('pagehide',()=>{silence();stopAnnouncement();clearTimeout(announcementTimer)});
-window.ASOBOON_BOARD_CALL_VOICE=Object.freeze({numberParts,plan,prepare,play,reserveCall,releaseCall,setAnnouncementContext,diagnostics:()=>({enabled:true,audioStatus,automaticStart,ready:!!buffer,state:ctx?.state||'none',started,completed,lastError,gain:GAIN,announcementReady:announcementBuffers.length===9,announcementPlaying:!!announcementSource,announcementPlayed,announcementInterrupted,announcementAllowed,minGap:MIN_GAP,maxGap:MAX_GAP,callReserved})});
+window.ASOBOON_BOARD_CALL_VOICE=Object.freeze({numberParts,plan,prepare,play,reserveCall,releaseCall,setAnnouncementContext,diagnostics:()=>({enabled:true,audioStatus,automaticStart,ready:!!buffer,state:ctx?.state||'none',started,completed,lastError,gain:GAIN,announcementReady:announcementBuffers.length===ANNOUNCEMENT_COUNT,announcementPlaying:!!announcementSource,announcementPlayed,announcementInterrupted,announcementAllowed,minGap:announcementFast?MIN_GAP/3:MIN_GAP,maxGap:announcementFast?MAX_GAP/3:MAX_GAP,announcementFast,callReserved})});
 mount();
 })();

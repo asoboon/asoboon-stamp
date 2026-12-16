@@ -108,6 +108,19 @@
       "duration": 5.632,
       "mean_dbfs": -20.0,
       "peak_dbfs": -6.0
+    },
+    {
+      "id": 10,
+      "text": "ベビーカーは小さく折りたたんで、受付前においてください。",
+      "spokenText": "べびーかーはちいさくおりたたんで、うけつけまえにおいてください。",
+      "kana": "ベ'ビイカアワ/チイサ'ク/オリタタ'ンデ、ウケツケマ'エニ/オ'イテ/クダサ'イ",
+      "sha256": "9099b9e18b3a27ee5172101dea19f1fe0cab4e2f4687a804f9883d8297128ad2",
+      "file": "10.wav",
+      "mp3_sha256": "0fdb49b3f64762793ab7079457726241346a06a7a2f8af3165241b975011cb65",
+      "duration": 4.757333,
+      "mean_dbfs": -20.0,
+      "peak_dbfs": -5.8,
+      "qa": "Qwen3 ASR transcript matched the sentence; actual listening not performed"
     }
   ],
   "qa": "Phonetic phrase grouping, source text, file integrity and mastering verified. Separate ASR on pre-master audio has homophone/proper-name uncertainties; actual listening not performed."
