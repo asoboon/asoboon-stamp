@@ -15,7 +15,7 @@ const FAST_REFRESH_WINDOWS=Object.freeze([
 const REQUEST_TIMEOUT_MS=20000;
 const BOARD_CACHE_KEY='asoboon_call_board_last_good_v1';
 const BOARD_CACHE_MAX_AGE_MS=3*60*1000;
-const BOARD_BUILD_ID='20261206-kana-voice-v28';
+const BOARD_BUILD_ID='20261216-announcement-schedule-v29';
 const BUILD_CHECK_MS=60*1000;
 const $=id=>document.getElementById(id);
 const state={timer:0,buildTimer:0,buildCheckBusy:false,reloadRequested:false,rows:[],slotKey:'',businessType:'',phase:'',lastColumns:0,lastGoodAt:0,busy:false,refreshMs:REFRESH_MS};
@@ -38,6 +38,12 @@ function canonicalBusinessType(businessType=''){
 function isWeekendHolidayType(businessType=''){
   return canonicalBusinessType(businessType)==='土日祝日';
 }
+const FAST_ANNOUNCEMENT_WINDOWS=Object.freeze([[9*3600+45*60,10*3600+30*60],[12*3600+15*60,13*3600],[14*3600+45*60,15*3600+30*60]]);
+function announcementTiming(date=new Date(),businessType=state.businessType){
+  const t=tokyoParts(date),sec=t.hour*3600+t.minute*60+t.second;
+  const weekend=isWeekendHolidayType(businessType);
+  return {enabled:sec>=(weekend?9*3600+45*60:10*3600),fast:weekend&&FAST_ANNOUNCEMENT_WINDOWS.some(([start,end])=>sec>=start&&sec<end)};
+}
 function refreshIntervalMs(date=new Date(),businessType=state.businessType){
   if(!isWeekendHolidayType(businessType))return REFRESH_MS;
   const t=tokyoParts(date),sec=t.hour*3600+t.minute*60+t.second;
@@ -48,7 +54,7 @@ function nextRefreshDelayMs(date=new Date(),businessType=state.businessType){
   if(!isWeekendHolidayType(businessType))return current;
   const t=tokyoParts(date),sec=t.hour*3600+t.minute*60+t.second;
   let boundary=Infinity;
-  for(const [start,end] of FAST_REFRESH_WINDOWS){
+  for(const [start,end] of [...FAST_REFRESH_WINDOWS,...FAST_ANNOUNCEMENT_WINDOWS]){
     if(sec<start)boundary=Math.min(boundary,start-sec);
     else if(sec<end)boundary=Math.min(boundary,end-sec);
   }
@@ -328,7 +334,8 @@ function renderPayload(data){
   // One board: the active timed admission round plus the independent
   // AirWAIT 0022 queue, which does not switch at 12:00/14:30.
   const dedicatedAvailable=Array.isArray(data?.waitingDedicated?.rows);
-  voice?.setAnnouncementContext?.(data?.stale!==true&&dedicatedAvailable&&String(data?.businessDate||'')===tokyoDateKey(new Date())&&tokyoParts(now).hour>=10);
+  const announcement=announcementTiming(now,context.businessType);
+  voice?.setAnnouncementContext?.(data?.stale!==true&&dedicatedAvailable&&String(data?.businessDate||'')===tokyoDateKey(now)&&announcement.enabled,announcement.fast);
   const allRows=normalizeRows(combineDisplayRows(scopedRows,
     dedicatedAvailable?data.waitingDedicated.rows:[]));
   const grid=$('queueGrid');
@@ -462,6 +469,7 @@ window.ASOBOON_CALL_BOARD_TEST=Object.freeze({
   updateLiveCaption,
   canonicalBusinessType,
   refreshIntervalMs,
+  announcementTiming,
   nextRefreshDelayMs,
   REFRESH_MS,
   FAST_REFRESH_MS,

@@ -154,20 +154,20 @@ test('board build marker matches runtime and stale builds are detected without r
   const boardCode=fs.readFileSync('miniapp-v2/develop/board/board.js','utf8');
   const boardCss=fs.readFileSync('miniapp-v2/develop/board/board.css','utf8');
   const indexHtml=fs.readFileSync('miniapp-v2/develop/board/index.html','utf8');
-  expect(buildFile.version).toBe('20261206-kana-voice-v28');
-  expect(boardCode).toContain("const BOARD_BUILD_ID='20261206-kana-voice-v28'");
+  expect(buildFile.version).toBe('20261216-announcement-schedule-v29');
+  expect(boardCode).toContain("const BOARD_BUILD_ID='20261216-announcement-schedule-v29'");
   expect(boardCode).toContain("setInterval(()=>{void checkForBuildUpdate();},BUILD_CHECK_MS)");
   expect(indexHtml).toContain('board.css?v=50');
   expect(boardCss).toContain('background:var(--sign-green-2);');
   expect(boardCss).toContain('box-shadow:0 6px 16px rgba(37,131,86,.32);');
   expect(indexHtml).toContain('board-animations.js?v=44');
-  expect(indexHtml).toContain('board-call-voice.js?v=9');
+  expect(indexHtml).toContain('board-call-voice.js?v=10');
   expect(indexHtml).toContain('board-source-effects.js?v=20');
   expect(indexHtml).toContain('board-effects-runtime.js?v=22');
   expect(indexHtml).toContain('board-character-events.js?v=25');
   expect(indexHtml).toContain('board-idle-events.js?v=18');
   expect(indexHtml).toContain('board-show.js?v=1');
-  expect(indexHtml).toContain('board.js?v=50');
+  expect(indexHtml).toContain('board.js?v=51');
 
   await page.route('**/miniapp-v2/develop/board/board-build.json*', async route => {
     await route.fulfill({status:200,contentType:'application/json',body:'{"version":"future-build"}'});
@@ -2577,14 +2577,16 @@ test('idle announcements load all clips, preempt on a real CALL, and stop when c
   test.setTimeout(45000);
   await page.addInitScript(()=>{
     const real=window.setTimeout.bind(window);
-    window.setTimeout=(f,ms,...args)=>real(f,ms>=30000&&ms<=60000?600:ms,...args);
+    window.setTimeout=(f,ms,...args)=>real(f,f.name==='tickAnnouncement'&&ms>=10000&&ms<=60000?600:ms,...args);
   });
-  const h=await installBoard(page,[payload([{number:'2215',state:'waiting',order:1}]),payload([{number:'2215',state:'calling',order:1}]),payload([],{businessType:'休館'})],{fixedIso:'2026-09-19T01:00:00.000Z'});
+  const h=await installBoard(page,[payload([{number:'2215',state:'waiting',order:1}]),payload([{number:'2215',state:'calling',order:1}]),payload([],{businessType:'休館'})],{fixedIso:'2026-09-19T00:45:00.000Z'});
   await page.locator('.brand-mark').click();
   const voice=()=>page.evaluate(()=>window.ASOBOON_BOARD_CALL_VOICE.diagnostics());
   await expect.poll(async()=> (await voice()).announcementReady).toBe(true);
   await expect.poll(async()=> (await voice()).announcementPlaying).toBe(true);
   expect((await voice()).gain).toBe(2);
+  expect((await voice()).minGap).toBe(10000);
+  expect((await voice()).maxGap).toBe(20000);
   h.next();await h.refresh();
   await expect.poll(async()=> (await voice()).announcementInterrupted).toBeGreaterThan(0);
   expect((await voice()).announcementPlaying).toBe(false);
@@ -2629,4 +2631,19 @@ test('audio status with autoplay allowed by Chrome verifies automatic playback a
     expect(await page.evaluate(()=>window.ASOBOON_BOARD_CALL_VOICE.diagnostics().automaticStart)).toBe(true);
     expect(await page.evaluate(()=>window.ASOBOON_BOARD_CALL_VOICE.diagnostics().gain)).toBe(2);
   }finally{await browser.close()}
+});
+
+
+test('weekend announcement windows include pre-entry and preserve weekday and boundaries',async({page})=>{
+  await installBoard(page,[payload([])]);
+  const result=await page.evaluate(()=>{
+    const f=window.ASOBOON_CALL_BOARD_TEST.announcementTiming;
+    const times=['09:44:59','09:45:00','09:59:59','10:29:59','10:30:00','12:14:59','12:15:00','12:59:59','13:00:00','14:44:59','14:45:00','15:29:59','15:30:00'];
+    const time=t=>new Date('2026-12-13T'+t+'+09:00');
+    return {weekend:times.map(t=>f(time(t),'土日祝日')),alias:f(time('09:45:00'),'土日祝'),weekday:['平日','月曜','平日特定日'].map(type=>[f(time('09:45:00'),type),f(time('12:15:00'),type)])};
+  });
+  expect(result.weekend.map(x=>x.fast)).toEqual([false,true,true,true,false,false,true,true,false,false,true,true,false]);
+  expect(result.weekend.map(x=>x.enabled)).toEqual([false,...Array(12).fill(true)]);
+  expect(result.alias).toEqual({enabled:true,fast:true});
+  for(const day of result.weekday)expect(day).toEqual([{enabled:false,fast:false},{enabled:true,fast:false}]);
 });
