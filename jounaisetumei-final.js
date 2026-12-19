@@ -107,6 +107,7 @@
     ["お戻りをお待ちしております。", "We look forward to welcoming you back.", "期待您回来！", "Chúng tôi mong bạn quay lại.", "다시 오시길 기다리겠습니다.", "तपाईं फर्कनुहुने प्रतीक्षामा छौँ।", "Hihintayin namin ang inyong pagbabalik.", "ပြန်လာမည့်အချိန်ကို စောင့်မျှော်နေပါသည်။"],
     ["ご利用ありがとうございました！", "Thank you for visiting!", "感谢您的光临！", "Cảm ơn bạn đã ghé thăm!", "이용해 주셔서 감사합니다!", "आउनुभएकोमा धन्यवाद!", "Salamat sa pagbisita!", "လာရောက်အသုံးပြုပေးသည့်အတွက် ကျေးဇူးတင်ပါသည်။"],
     ["また遊びに来てくださいね。", "Please come play again!", "欢迎再次来玩！", "Hẹn gặp lại bạn!", "또 놀러 오세요!", "फेरि खेल्न आउनुहोस्!", "Bumisita ulit kayo!", "နောက်တစ်ခါ ထပ်လာကစားပါနော်။"],
+    ["案内トップに戻る", "Back to guide", "返回指南首页", "Về trang đầu", "안내 처음으로", "सुरुमा फर्कनुहोस्", "Bumalik sa simula", "အစသို့ ပြန်သွားရန်"],
         ["黄色ホルダーがない場合は、外出前に受付スタッフへ確認してください。", "If you do not have a yellow holder, ask reception before leaving.", "如果没有黄色卡套，请在外出前咨询前台。", "Nếu không có thẻ vàng, hãy hỏi lễ tân trước khi ra ngoài.", "노란색 홀더가 없다면 외출 전에 안내 데스크에 문의하세요.", "पहेँलो होल्डर नभए बाहिर जानुअघि स्वागत कक्षमा सोध्नुहोस्।", "Kung walang dilaw na holder, magtanong sa reception bago lumabas.", "အဝါရောင် holder မရှိပါက အပြင်မထွက်မီ ဧည့်ကြိုကို မေးပါ။"],
   ];
   const textMap=new Map(T.map(r=>[r[0],r]));

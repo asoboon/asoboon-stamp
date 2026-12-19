@@ -80,3 +80,5 @@ for(const [width,height] of [[320,568],[844,390]]){
   await expect(r.locator('.eg-hint.eg-notice-amber')).toBeVisible();
  });
 }
+
+require("./asoboon-venue-exit-farewell-cases.cjs");

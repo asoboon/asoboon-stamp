@@ -82,20 +82,17 @@
   `;
   document.head.appendChild(style);
   let state=null,finishTimer=0;
+  // Keep the canonical text in the DOM. The venue's live translator remembers
+  // these Japanese keys and re-renders them whenever the visitor changes language.
   const farewell={
-    ja:{out:['いってらっしゃいませ！','お戻りをお待ちしております。'],leave:['ご利用ありがとうございました！','また遊びに来てくださいね。'],back:'案内トップに戻る'},
-    en:{out:['Have a good outing!','We look forward to welcoming you back.'],leave:['Thank you for visiting!','Please come play again!'],back:'Back to guide'},
-    zh:{out:['祝您外出愉快！','期待您回来！'],leave:['感谢您的光临！','欢迎再次来玩！'],back:'返回指南首页'},
-    vi:{out:['Chúc bạn ra ngoài vui vẻ!','Chúng tôi mong bạn quay lại.'],leave:['Cảm ơn bạn đã ghé thăm!','Hẹn gặp lại bạn!'],back:'Về trang đầu'},
-    ko:{out:['다녀오세요!','다시 오시길 기다리겠습니다.'],leave:['이용해 주셔서 감사합니다!','또 놀러 오세요!'],back:'안내 처음으로'},
-    ne:{out:['राम्रोसँग जानुहोस्!','तपाईं फर्कनुहुने प्रतीक्षामा छौँ।'],leave:['आउनुभएकोमा धन्यवाद!','फेरि खेल्न आउनुहोस्!'],back:'सुरुमा फर्कनुहोस्'},
-    tl:{out:['Ingat sa paglabas!','Hihintayin namin ang inyong pagbabalik.'],leave:['Salamat sa pagbisita!','Bumisita ulit kayo!'],back:'Bumalik sa simula'},
-    my:{out:['အပြင်ထွက်ရာတွင် ပျော်ရွှင်ပါစေ။','ပြန်လာမည့်အချိန်ကို စောင့်မျှော်နေပါသည်။'],leave:['လာရောက်အသုံးပြုပေးသည့်အတွက် ကျေးဇူးတင်ပါသည်။','နောက်တစ်ခါ ထပ်လာကစားပါနော်။'],back:'အစသို့ ပြန်သွားရန်'}
+    out:['いってらっしゃいませ！','お戻りをお待ちしております。'],
+    leave:['ご利用ありがとうございました！','また遊びに来てくださいね。'],
+    back:'案内トップに戻る'
   };
   function finish(){
     if(!state)return;
-    const route=root.dataset.guideScreen,language=root.dataset.lang||'ja',f=farewell[language]||farewell.ja;
-    const [heading,detail]=route==='leave'?f.leave:f.out;
+    const route=root.dataset.guideScreen;
+    const [heading,detail]=route==='leave'?farewell.leave:farewell.out;
     const panel=state.panel;
     // Finish screen is a separate navigation state, not a completed transaction.
     panel.querySelectorAll('.eg-steps,.eg-stepper-progress,.eg-stepper-controls,.eg-stepper-pin,.eg-hint,.eg-quiet,.eg-detail-title,.eg-detail-lead').forEach(x=>x.remove());
@@ -103,8 +100,9 @@
     const title=document.createElement('strong');title.textContent=heading;
     const body=document.createElement('p');body.textContent=detail;
     box.append(title,body);panel.querySelector('.eg-header').after(box);
-    const action=document.createElement('button');action.type='button';action.className='eg-stepper-next';action.textContent=f.back;action.dataset.guide='home';panel.append(action);
-    window.__ASOBOON_AUDIO__?.step(route,heading+' '+detail,'next');
+    const action=document.createElement('button');action.type='button';action.className='eg-stepper-next';action.textContent=farewell.back;action.dataset.guide='home';panel.append(action);
+    const translate=window.__ASOBOON_VENUE_TRANSLATE__||((text)=>text);
+    window.__ASOBOON_AUDIO__?.step(route,[heading,detail].map(translate).join(' '),'next');
     state=null;
     clearTimeout(finishTimer);finishTimer=setTimeout(()=>root.querySelector('.eg-header button[data-guide="home"]')?.click(),15000);
   }
