@@ -1220,7 +1220,9 @@ test('AirWAIT text link opens the configured WEB reception externally on user ta
     status:200,contentType:'text/html;charset=utf-8',body:'<!doctype html><html><title>AirWAIT mock</title><body>WEB reception</body></html>'
   }));
   await page.goto(BASE,{waitUntil:'domcontentloaded'});
-  const link=page.locator('#v38Slots a[href*="airwait.jp"]').first();
+  // The responsive board retains hidden legacy links; target the displayed link only.
+  await expect(page.locator('#v613Board.v613-board')).toBeVisible();
+  const link=page.locator('#v613Board a[href*="airwait.jp"]').first();
   await expect(link).toBeVisible();
   const popupPromise=page.waitForEvent('popup');
   await link.click();

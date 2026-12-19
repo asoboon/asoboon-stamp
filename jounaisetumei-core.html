@@ -6046,28 +6046,20 @@
     <p class="eg-detail-lead">外に出る前に、次の3つをしてください。</p>
     <div class="eg-steps">
       ${step(1,'ロッカーの荷物を全部出す','忘れ物がないか確認してください。',lockerIcon)}
-      ${step(2,'赤ホルダーからレシートを抜く','レシートは返さず、持って出てください。','<span class="eg-receipt" aria-hidden="true"></span>')}
-      ${step(3,'ホルダーと鍵をすべて返す','赤・黄色のホルダーを返却ボックスへ。',dualHolder)}
+      ${step(2,'赤ホルダーからレシートを抜く','レシートが再入場のチケットです。','<span class="eg-receipt" aria-hidden="true"></span>')}
+      ${step(3,'全てのホルダーを返却ボックスへ入れて下さい。','レシートはお持ちください。',dualHolder)}
     </div>
     <div class="eg-hint"><b>↩</b><div><strong>戻るときは、受付でレシートを見せてください。</strong><div>一時退場中も利用時間は進みます。レシートをなくした場合は受付へ。</div></div></div>
   `,'#0877cb');
-  const adultQuestion=()=>page('大人だけ外に出る',`
-    <h1 class="eg-detail-title">大人だけ、あとで戻ってくるとき</h1>
-    <div class="eg-yellow-picture">${holder('#ffd236')}<strong>黄色ホルダー</strong></div>
-    <h2 class="eg-question">黄色ホルダーを持っていますか？</h2>
-    <p class="eg-question-sub">お子さまのそばには、ほかの保護者が残ります。</p>
-    <div class="eg-answer-buttons">
-      <button class="eg-answer eg-yes" data-guide="adult-yes">✓ ある<small>外出する方法を見る</small></button>
-      <button class="eg-answer eg-no" data-guide="adult-no">× ない<small>必要な対応を見る</small></button>
-    </div>
-    <p class="eg-quiet">大人と子どもが一緒に一部だけ外出する場合は、受付スタッフへ。</p>
-  `,'#da9200');
+  const adultQuestion=()=>adultYes();
   const adultYes=()=>page('大人だけ外に出る',`
-    <h1 class="eg-detail-title">黄色ホルダーを持って、外出できます</h1>
+    <h1 class="eg-detail-title">大人だけ外に出る</h1>
+    <p class="eg-question-sub">赤ホルダーの保護者さまが残ってください。</p>
+    <p class="eg-adult-precaution">黄色ホルダーがない場合は、外出前に受付スタッフへ確認してください。</p>
     <p class="eg-detail-lead">館内にお子さまと保護者が残る場合です。</p>
     <div class="eg-steps">
       ${step(1,'黄色ホルダーを持って外に出る','黄色ホルダーは返さず、外出する大人が持ちます。',holder('#ffd236'))}
-      ${step(2,'ほかの保護者とお子さまは館内で遊べます','黄色ホルダーを持たない方は、そのままご利用ください。',`<span style="font-size:52px" aria-hidden="true">⌂</span>`)}
+      ${step(2,'ほかの保護者とお子さまは館内で遊べます','赤ホルダーの保護者さまがお子さまと一緒に残ってください。',`<span style="font-size:52px" aria-hidden="true">⌂</span>`)}
     </div>
     <div class="eg-hint eg-notice-amber"><b>↩</b><div><strong>戻るときは、受付で黄色ホルダーを見せてください。</strong></div></div>
     <p class="eg-quiet">大人と子どもが一緒に一部だけ外出する場合は、受付スタッフへ。</p>
@@ -6084,7 +6076,7 @@
     <p class="eg-detail-lead">帰る前に、次の2つをしてください。</p>
     <div class="eg-steps">
       ${step(1,'ロッカーの荷物を全部出す','忘れ物がないか、最後に確認してください。',lockerIcon)}
-      ${step(2,'ホルダーと鍵をすべて返す','赤・黄色のホルダーと鍵を返却ボックスへ。',dualHolder)}
+      ${step(2,'全てのホルダーを返却ボックスへ入れて下さい。','忘れ物がないか確認してください。',dualHolder)}
     </div>
     <div class="eg-hint eg-notice-green"><b>✓</b><div><strong>返却が済んだら、そのままお帰りいただけます。</strong></div></div>
     <div class="eg-hint eg-danger"><b>!</b><div><strong>本日のご利用を終了すると、再入場はできません。</strong></div></div>
@@ -6094,8 +6086,8 @@
     <button type="button" class="eg-fullscreen-switch" data-kiosk-fullscreen aria-label="全画面表示">⛶ 全画面</button>
     <div class="eg-intro"><h1>外に出るときのご案内</h1><p>このあと、どうされますか？</p></div>
     <div class="eg-options" role="group" aria-label="当てはまる状況を選択してください">
-      <button type="button" class="eg-choice eg-blue" data-guide="family"><span class="eg-choice-index">1</span><strong class="eg-choice-title">みんなで<br>外に出る</strong><span class="eg-illustration">${familyIcon}</span><span class="eg-choice-sub">あとで戻る</span><span class="eg-choice-action">手順を見る ${arrows}</span></button>
-      <button type="button" class="eg-choice eg-amber" data-guide="adult"><span class="eg-choice-index">2</span><strong class="eg-choice-title">大人だけ<br>外に出る</strong><span class="eg-illustration">${adultIcon}</span><span class="eg-choice-sub">あとで戻る</span><span class="eg-choice-action">手順を見る ${arrows}</span></button>
+      <button type="button" class="eg-choice eg-blue" data-guide="family"><span class="eg-choice-index">1</span><span class="eg-choice-action">手順を見る ${arrows}</span><strong class="eg-choice-title">みんなで<br>外に出る</strong><span class="eg-illustration">${familyIcon}</span><span class="eg-choice-sub">（あとで戻る）</span></button>
+      <button type="button" class="eg-choice eg-amber" data-guide="adult"><span class="eg-choice-index">2</span><strong class="eg-choice-title">大人だけ<br>外に出る</strong><span class="eg-illustration">${adultIcon}</span><span class="eg-choice-action">手順を見る ${arrows}</span></button>
       <button type="button" class="eg-choice eg-green" data-guide="leave"><span class="eg-choice-index">3</span><strong class="eg-choice-title">今日は<br>帰る</strong><span class="eg-illustration">${houseIcon}</span><span class="eg-choice-sub">もう戻らない</span><span class="eg-choice-action">手順を見る ${arrows}</span></button>
     </div>
     <div class="eg-bottom"><div class="eg-note">※ 一部の大人と子どもが一緒に外出する場合は、受付スタッフへお声がけください。</div></div>
@@ -6295,12 +6287,23 @@
 })();
 
 </script>
-<script src="./jounaisetumei-final.js?v=20261112-timing-v7"></script>
-<script src="./jounaisetumei-audio.js?v=20261112-timing-v7"></script>
-<script src="./jounaisetumei-delight.js?v=20261112-timing-v7"></script>
-<script src="./jounaisetumei-stepper.js?v=20261016-step-voice-r100"></script>
-<script src="./jounaisetumei-owner-voice.js?v=20261113-v8-boosted"></script>
-<script src="./jounaisetumei-one-screen.js?v=20261113-fit-v9"></script>
+<style id="eg-exit-20261219">
+#exitGuideV2 .eg-home .eg-choice-action{min-height:58px!important;font-size:clamp(18px,2.5vw,26px)!important}
+#exitGuideV2 .eg-home .eg-amber .eg-choice-title{align-self:center;text-align:center}
+#exitGuideV2 .eg-adult-precaution{color:#4f6573;text-align:center;font-weight:700;font-size:clamp(12px,1.7vw,16px);line-height:1.2}
+#exitGuideV2 .eg-detail .eg-stepper-next{min-height:clamp(76px,10dvh,100px)!important;font-size:clamp(22px,3.2vw,32px)!important}
+#exitGuideV2 .eg-detail .eg-stepper-prev{min-height:clamp(68px,9dvh,90px)!important}
+#exitGuideV2 .eg-farewell{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:22px;background:linear-gradient(160deg,#e5fff6,#fff);border:3px solid #38b995;border-radius:22px;padding:20px}
+#exitGuideV2 .eg-farewell strong{font-size:clamp(30px,4.5vw,52px);line-height:1.3;color:#096a56}
+#exitGuideV2 .eg-farewell p{font-size:clamp(19px,2.6vw,28px);line-height:1.4}
+@media(max-height:550px){#exitGuideV2 .eg-detail .eg-stepper-next{min-height:56px!important}}
+</style>
+<script src="./jounaisetumei-final.js?v=20261219-exit-v2"></script>
+<script src="./jounaisetumei-audio.js?v=20261219-exit-v2"></script>
+<script src="./jounaisetumei-delight.js?v=20261219-exit-v2"></script>
+<script src="./jounaisetumei-stepper.js?v=20261219-exit-v2"></script>
+<script src="./jounaisetumei-owner-voice.js?v=20261219-exit-v2"></script>
+<script src="./jounaisetumei-one-screen.js?v=20261219-exit-v2"></script>
 <style id="eg-female-voice-credits-style">
 #eg-female-voice-credits {
  position: fixed; right: 6px; bottom: 5px; z-index: 2147483000;

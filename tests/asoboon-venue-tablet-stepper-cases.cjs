@@ -28,8 +28,10 @@ stepTest.describe('ASOBooN tap-through instructions',()=>{
     await stepExpect(r.locator('.eg-stepper-number')).toHaveText('ステップ 3 / 3');
     await stepExpect(r.locator('.eg-hint')).toBeVisible();
     await stepExpect(r.locator('.eg-hint')).toContainText('戻るときは、受付でレシートを見せてください。');
-    await stepExpect(r.locator('[data-stepper-action="next"]')).toContainText('最初の画面へ戻る');
+    await stepExpect(r.locator('[data-stepper-action="next"]')).toContainText('説明を終える');
     await r.locator('[data-stepper-action="next"]').click();
+    await stepExpect(r.locator('.eg-farewell')).toBeVisible();
+    await r.locator('.eg-stepper-next[data-guide="home"]').click();
     await stepExpect(r.locator('.eg-choice')).toHaveCount(3);
     await stepExpect(r.locator('.eg-stepper-active')).toHaveCount(0);
   });
@@ -48,25 +50,24 @@ stepTest.describe('ASOBooN tap-through instructions',()=>{
     await stepExpect(r.locator('.eg-hint.eg-danger')).toBeVisible();
     await stepExpect(r.locator('.eg-hint.eg-notice-green')).toBeVisible();
     await r.locator('[data-stepper-action="next"]').click();
+    await stepExpect(r.locator('.eg-farewell')).toBeVisible();
+    await r.locator('.eg-stepper-next[data-guide="home"]').click();
     await stepExpect(r.locator('.eg-choice')).toHaveCount(3);
   });
 
-  stepTest('adult holder decision and safety warning remain unchanged; yes has two steps',async({page})=>{
+  stepTest('adult opens directly and keeps both safety rules visible',async({page})=>{
     await page.goto(stepUrl);
     const r=page.locator('#exitGuideV2');
     await r.locator('[data-guide="adult"]').click();
-    await stepExpect(r.locator('.eg-stepper-active')).toHaveCount(0);
-    await stepExpect(r.locator('[data-guide="adult-no"]')).toBeVisible();
-    await r.locator('[data-guide="adult-no"]').click();
-    await stepExpect(r.locator('.eg-hint.eg-danger')).toBeVisible();
-    await stepExpect(r.locator('.eg-stepper-active')).toHaveCount(0);
-    await r.locator('[data-guide="home"]').first().click();
-    await r.locator('[data-guide="adult"]').click();
-    await r.locator('[data-guide="adult-yes"]').click();
     await stepExpect(r.locator('.eg-stepper-number')).toHaveText('ステップ 1 / 2');
+    await stepExpect(r.locator('.eg-question')).toHaveCount(0);
+    await stepExpect(r.locator('[data-guide="adult-no"]')).toHaveCount(0);
+    await stepExpect(r.locator('.eg-question-sub')).toContainText('赤ホルダーの保護者さまが残ってください。');
+    await stepExpect(r.getByText('黄色ホルダーがない場合は、外出前に受付スタッフへ確認してください。')).toBeVisible();
     await stepExpect(r.locator('.eg-hint.eg-notice-amber')).toBeHidden();
     await r.locator('[data-stepper-action="next"]').click();
     await stepExpect(r.locator('.eg-hint.eg-notice-amber')).toBeVisible();
+    await stepExpect(r.locator('.eg-hint.eg-notice-amber')).toContainText('戻るときは、受付で黄色ホルダーを見せてください。');
   });
 
   stepTest('all eight languages get their own Next/Back buttons',async({page})=>{

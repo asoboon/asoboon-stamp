@@ -17,6 +17,7 @@ async function snapshot(page){
     plays:window.__ownerPlayed.slice(),
     pauses:window.__ownerPaused.slice(),
     oldSpeech:window.__oldSpeech.length,
+    spoken:window.__oldSpeech.slice(),
     sfx:window.__ASOBOON_AUDIO__.state()
   }));
 }
@@ -34,6 +35,15 @@ function checkPlay(snap,lang,route,step=null){
   return row;
 }
 
+const localeCode={ja:'ja-JP',en:'en-US',zh:'zh-CN',vi:'vi-VN',ko:'ko-KR',ne:'ne-NP',tl:'fil-PH',my:'my-MM'};
+function checkFreshSpeech(before,after,lang,phrase){
+  voiceExpect(after.state.lang).toBe(lang);
+  voiceExpect(after.plays.length,'changed wording must not replay an old track').toBe(before.plays.length);
+  voiceExpect(after.state.lastFile,'no stale previous track in the playback state').toBe('');
+  voiceExpect(after.oldSpeech,'one utterance on this tap').toBe(before.oldSpeech+1);
+  voiceExpect(after.spoken.at(-1).lang).toBe(localeCode[lang]);
+  voiceExpect(after.spoken.at(-1).text).toContain(phrase);
+}
 voiceTest.describe('venue tablet owner-voice and per-step SFX',()=>{
   voiceTest.use({viewport:{width:1194,height:834},reducedMotion:'no-preference'});
   voiceTest.beforeEach(async({page})=>{
@@ -67,66 +77,78 @@ voiceTest.describe('venue tablet owner-voice and per-step SFX',()=>{
     voiceExpect(first.text).toContain('ロッカーの荷物を全部出す');
     voiceExpect(first.text).toContain('一時退場中も利用時間は進みます。');
     await root.locator('[data-stepper-action="next"]').click();
-    info=await snapshot(page);
-    voiceExpect(info.plays.length).toBe(2);
-    voiceExpect(checkPlay(info,'ja','family','2').text).toContain('赤ホルダーからレシートを抜く');
-    voiceExpect(info.sfx.lastDestination).toBe('family-step');
+    let next=await snapshot(page);
+    checkFreshSpeech(info,next,'ja','レシートが再入場のチケットです。');
+    voiceExpect(next.sfx.lastDestination).toBe('family-step');
     await root.locator('[data-stepper-action="next"]').click();
-    info=await snapshot(page);
-    voiceExpect(info.plays.length).toBe(3);
-    voiceExpect(checkPlay(info,'ja','family','3').text).toContain('受付でレシートを見せてください');
+    info=next;next=await snapshot(page);
+    checkFreshSpeech(info,next,'ja','受付でレシートを見せてください。');
     await root.locator('[data-stepper-action="prev"]').click();
-    info=await snapshot(page);
-    voiceExpect(info.plays.length).toBe(4);
-    voiceExpect(checkPlay(info,'ja','family','2').text).toContain('赤ホルダーからレシートを抜く');
+    checkFreshSpeech(next,await snapshot(page),'ja','レシートが再入場のチケットです。');
   });
 
-  voiceTest('all eight languages select correct owner audio on real visitor taps',async({page})=>{
+  voiceTest('all eight languages select only current language audio on real visitor taps',async({page})=>{
     const root=page.locator('#exitGuideV2');
-    for(const lang of langs){
+    const phrases=['レシートが再入場のチケットです。','The receipt is your re-entry ticket.','收据就是再次入场的凭证。','Biên lai là vé vào lại của bạn.','영수증이 재입장 티켓입니다.','रसिद नै पुनः प्रवेश टिकट हो।','Ang resibo ang inyong tiket sa muling pagpasok.','ပြေစာသည် ပြန်လည်ဝင်ခွင့်လက်မှတ်ဖြစ်သည်။'];
+    for(let i=0;i<langs.length;i++){
+      const lang=langs[i];
       await page.locator('#eg-final-languages [data-locale="'+lang+'"]').click();
+      const before=await snapshot(page);
       await root.locator('[data-guide="family"]').click();
-      const info=await snapshot(page);
-      const row=checkPlay(info,lang,'family');
-      voiceExpect(row.text.length).toBeGreaterThan(20);
+      const after=await snapshot(page);
+      if(after.plays.length>before.plays.length){
+        voiceExpect(after.plays.length).toBe(before.plays.length+1);
+        voiceExpect(after.plays.at(-1).src).toContain('/assets/owner-voice/'+expected(lang,'family').file);
+        voiceExpect(after.oldSpeech).toBe(before.oldSpeech);
+      }else{
+        const title=(await root.locator('.eg-step:not([hidden]) strong').textContent()).trim();
+        checkFreshSpeech(before,after,lang,title);
+      }
+      await root.locator('[data-stepper-action="next"]').click();
+      checkFreshSpeech(after,await snapshot(page),lang,phrases[i]);
       await root.locator('[data-guide="home"]').first().click();
     }
-    voiceExpect((await snapshot(page)).plays.length).toBe(8);
   });
 
-  voiceTest('mute silences owner speech, then resumes only on an explicit tap',async({page})=>{
+  voiceTest('mute silences speech, then resumes only on an explicit tap',async({page})=>{
     const root=page.locator('#exitGuideV2');
     await root.locator('[data-guide="family"]').click();
     const initial=await snapshot(page);
     voiceExpect(initial.plays.length).toBe(1);
     await page.locator('#eg-audio-toggle').click();
     const stopped=await snapshot(page);
-    voiceExpect(stopped.pauses.length,'mute must stop in-flight owner recording').toBeGreaterThan(initial.pauses.length);
+    voiceExpect(stopped.pauses.length,'mute must stop in-flight recording').toBeGreaterThan(initial.pauses.length);
     await root.locator('[data-stepper-action="next"]').click();
-    let info=await snapshot(page);
-    voiceExpect(info.plays.length).toBe(1);
-    voiceExpect(info.sfx.enabled).toBe(false);
+    const muted=await snapshot(page);
+    voiceExpect(muted.plays.length).toBe(initial.plays.length);
+    voiceExpect(muted.oldSpeech).toBe(initial.oldSpeech);
+    voiceExpect(muted.sfx.enabled).toBe(false);
     await page.locator('#eg-audio-toggle').click();
+    const enabled=await snapshot(page);
+    voiceExpect(enabled.oldSpeech).toBe(initial.oldSpeech);
     await root.locator('[data-stepper-action="next"]').click();
-    info=await snapshot(page);
-    voiceExpect(info.plays.length).toBe(2);
-    voiceExpect(checkPlay(info,'ja','family','3').text).toContain('ホルダーと鍵をすべて返す');
+    checkFreshSpeech(enabled,await snapshot(page),'ja','全てのホルダーを返却ボックスへ入れて下さい。');
   });
 
-  voiceTest('leave warns no re-entry; no-holder warning uses its specific owner clip',async({page})=>{
+  voiceTest('leave always speaks no re-entry; adult route does not play removed question',async({page})=>{
     const root=page.locator('#exitGuideV2');
     await root.locator('[data-guide="leave"]').click();
-    let info=await snapshot(page);
-    voiceExpect(checkPlay(info,'ja','leave').text).toContain('再入場はできません。');
+    const first=await snapshot(page);
+    voiceExpect(checkPlay(first,'ja','leave').text).toContain('再入場はできません。');
     await root.locator('[data-stepper-action="next"]').click();
-    info=await snapshot(page);
-    voiceExpect(checkPlay(info,'ja','leave','2').text).toContain('再入場はできません。');
+    checkFreshSpeech(first,await snapshot(page),'ja','再入場はできません。');
     await root.locator('[data-guide="home"]').first().click();
+    const before=await snapshot(page);
     await root.locator('[data-guide="adult"]').click();
-    await root.locator('[data-guide="adult-no"]').click();
-    info=await snapshot(page);
-    voiceExpect(info.sfx.lastDestination).toBe('adult-no');
-    voiceExpect(checkPlay(info,'ja','adult-no').text).toContain('受付スタッフに確認');
+    const adult=await snapshot(page);
+    if(adult.plays.length>before.plays.length){
+      voiceExpect(adult.plays.at(-1).src).toContain('/assets/owner-voice/'+expected('ja','adult-yes').file);
+      voiceExpect(adult.oldSpeech).toBe(before.oldSpeech);
+    }else{
+      checkFreshSpeech(before,adult,'ja','黄色ホルダー');
+    }
+    await voiceExpect(root.locator('.eg-question')).toHaveCount(0);
+    await voiceExpect(root.getByText('黄色ホルダーがない場合は、外出前に受付スタッフへ確認してください。')).toBeVisible();
   });
 
   voiceTest('switching language cancels the prior owner recording',async({page})=>{

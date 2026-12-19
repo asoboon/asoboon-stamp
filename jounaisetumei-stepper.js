@@ -7,14 +7,14 @@
   window.__ASOBOON_GUIDE_STEPPER__=true;
 
   const words={
-    ja:{step:'ステップ',next:'次へ',prev:'前へ',done:'最初の画面へ戻る'},
-    en:{step:'Step',next:'Next',prev:'Back',done:'Back to start'},
-    zh:{step:'步骤',next:'下一步',prev:'上一步',done:'返回首页'},
-    vi:{step:'Bước',next:'Tiếp theo',prev:'Quay lại',done:'Về màn hình đầu'},
-    ko:{step:'단계',next:'다음',prev:'이전',done:'처음 화면으로'},
-    ne:{step:'चरण',next:'अर्को',prev:'अघिल्लो',done:'सुरुमा फर्कनुहोस्'},
-    tl:{step:'Hakbang',next:'Susunod',prev:'Bumalik',done:'Bumalik sa simula'},
-    my:{step:'အဆင့်',next:'ရှေ့သို့',prev:'နောက်သို့',done:'အစသို့ ပြန်သွားရန်'}
+    ja:{step:'ステップ',next:'次へ',prev:'前へ',done:'説明を終える'},
+    en:{step:'Step',next:'Next',prev:'Back',done:'Finish guide'},
+    zh:{step:'步骤',next:'下一步',prev:'上一步',done:'结束说明'},
+    vi:{step:'Bước',next:'Tiếp theo',prev:'Quay lại',done:'Kết thúc hướng dẫn'},
+    ko:{step:'단계',next:'다음',prev:'이전',done:'안내 마치기'},
+    ne:{step:'चरण',next:'अर्को',prev:'अघिल्लो',done:'निर्देशन समाप्त'},
+    tl:{step:'Hakbang',next:'Susunod',prev:'Bumalik',done:'Tapusin ang gabay'},
+    my:{step:'အဆင့်',next:'ရှေ့သို့',prev:'နောက်သို့',done:'လမ်းညွှန်ပြီးဆုံးရန်'}
   };
 
   const style=document.createElement('style');
@@ -81,7 +81,32 @@
     #exitGuideV2.eg-motion-off .eg-stepper-active .eg-steps .eg-step:not([hidden]){animation:none!important}
   `;
   document.head.appendChild(style);
-  let state=null;
+  let state=null,finishTimer=0;
+  // Keep the canonical text in the DOM. The venue's live translator remembers
+  // these Japanese keys and re-renders them whenever the visitor changes language.
+  const farewell={
+    out:['いってらっしゃいませ！','お戻りをお待ちしております。'],
+    leave:['ご利用ありがとうございました！','また遊びに来てくださいね。'],
+    back:'案内トップに戻る'
+  };
+  function finish(){
+    if(!state)return;
+    const route=root.dataset.guideScreen;
+    const [heading,detail]=route==='leave'?farewell.leave:farewell.out;
+    const panel=state.panel;
+    // Finish screen is a separate navigation state, not a completed transaction.
+    panel.querySelectorAll('.eg-steps,.eg-stepper-progress,.eg-stepper-controls,.eg-stepper-pin,.eg-hint,.eg-quiet,.eg-detail-title,.eg-detail-lead').forEach(x=>x.remove());
+    const box=document.createElement('div');box.className='eg-farewell';
+    const title=document.createElement('strong');title.textContent=heading;
+    const body=document.createElement('p');body.textContent=detail;
+    box.append(title,body);panel.querySelector('.eg-header').after(box);
+    const action=document.createElement('button');action.type='button';action.className='eg-stepper-next';action.textContent=farewell.back;action.dataset.guide='home';panel.append(action);
+    const translate=window.__ASOBOON_VENUE_TRANSLATE__||((text)=>text);
+    window.__ASOBOON_AUDIO__?.step(route,[heading,detail].map(translate).join(' '),'next');
+    state=null;
+    clearTimeout(finishTimer);finishTimer=setTimeout(()=>root.querySelector('.eg-header button[data-guide="home"]')?.click(),15000);
+  }
+
 
   function lang(){return words[root.dataset.lang]||words.ja;}
   function updateLabels(){
@@ -118,9 +143,9 @@
   }
   function init(){
     const panel=root.querySelector(':scope > .eg-detail');
-    if(state?.panel===panel)return; // one initialization per rendered guide
-    state=null;
-    if(!panel||!['family','adult-yes','leave'].includes(root.dataset.guideScreen))return;
+    if(state?.panel===panel||panel?.querySelector('.eg-farewell'))return; // retain farewell and its return timer
+    state=null;clearTimeout(finishTimer);
+    if(!panel||!['family','adult','adult-yes','leave'].includes(root.dataset.guideScreen))return;
     const group=panel.querySelector('.eg-steps');
     const steps=[...(group?.children||[])].filter(x=>x.classList.contains('eg-step'));
     if(steps.length<2)return;
@@ -180,7 +205,7 @@
       show(state.index-1);
       window.__ASOBOON_AUDIO__?.step(root.dataset.guideScreen,spokenStep(root.dataset.guideScreen),'prev');
     }else if(state.index===state.steps.length-1){
-      root.querySelector('.eg-header button[data-guide="home"]')?.click();
+      finish();
     }else{
       show(state.index+1);
       window.__ASOBOON_AUDIO__?.step(root.dataset.guideScreen,spokenStep(root.dataset.guideScreen),'next');

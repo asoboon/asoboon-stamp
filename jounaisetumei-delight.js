@@ -33,7 +33,7 @@
       animation:eg-delight-yellow .94s .04s both ease-in-out!important;
       transform-origin:50% 5%;
     }
-    #exitGuideV2[data-delight-route="adult-yes"]:not(.eg-motion-off) .eg-detail .eg-steps .eg-step:first-child .eg-holder {
+    #exitGuideV2:is([data-delight-route="adult"],[data-delight-route="adult-yes"]):not(.eg-motion-off) .eg-detail .eg-steps .eg-step:first-child:not([hidden]) .eg-holder {
       animation:eg-delight-proud .80s .05s both ease-out!important;
       transform-origin:50% 92%;
     }
