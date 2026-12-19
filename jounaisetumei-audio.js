@@ -41,14 +41,14 @@
       my:'ပြေစာကို သေချာသိမ်းပါ။ ပြန်လာသည့်အခါ ဧည့်ကြိုဌာနတွင် ပြပါ။'
     },
     adult:{
-      ja:'黄色ホルダーを持って外に出てね！',
-      en:'Take your yellow holder when going outside!',
-      zh:'您有黄色卡套吗？请选择屏幕上的选项！',
-      vi:'Bạn có thẻ màu vàng không? Hãy chọn trên màn hình nhé!',
-      ko:'노란색 홀더가 있나요? 화면에서 선택해 주세요!',
-      ne:'पहेँलो होल्डर छ? कृपया स्क्रिनमा छान्नुहोस्!',
-      tl:'May dilaw na holder ba kayo? Pumili sa screen!',
-      my:'အဝါရောင် holder ရှိပါသလား။ မျက်နှာပြင်မှာ ရွေးပါ။'
+      ja:'赤ホルダーの保護者さまは、お子さまと一緒に残ってください。黄色ホルダーを持って外に出てください。',
+      en:'The guardian with the red holder must stay with the children. Take the yellow holder when going outside.',
+      zh:'请持红色卡套的监护人留下陪伴孩子。外出的成人请携带黄色卡套。',
+      vi:'Người giám hộ giữ thẻ đỏ phải ở lại cùng trẻ. Người ra ngoài hãy mang theo thẻ vàng.',
+      ko:'빨간 홀더를 가진 보호자는 아이와 함께 남아 주세요. 외출하는 어른은 노란 홀더를 가지고 나가세요.',
+      ne:'रातो होल्डर भएका अभिभावक बालबालिकासँग बस्नुहोस्। बाहिर जानेले पहेँलो होल्डर लैजानुहोस्।',
+      tl:'Ang guardian na may pulang holder ay manatili kasama ng mga bata. Dalhin ang dilaw na holder sa paglabas.',
+      my:'အနီရောင် holder ကိုင်ထားသော အုပ်ထိန်းသူသည် ကလေးများနှင့်အတူ နေပါ။ အပြင်ထွက်သူသည် အဝါရောင် holder ကို ယူသွားပါ။'
     },
     'adult-yes':{
       ja:'黄色ホルダーを持ってお出かけしてね！ 戻るときは受付へ！',
@@ -71,14 +71,14 @@
       my:'ခဏစောင့်ပါ။ အပြင်မထွက်မီ ဧည့်ကြိုဝန်ထမ်းကို မေးပါ။'
     },
     leave:{
-      ja:'忘れ物はないかな？ すべてのホルダーを返却ボックスに入れてね！',
-      en:'Check for your belongings! Return all holders and the locker key before leaving!',
-      zh:'请检查随身物品！离园前归还卡套和钥匙！',
-      vi:'Kiểm tra hành lý nhé! Hãy trả thẻ giữ và chìa khóa trước khi về!',
-      ko:'두고 가는 물건이 없는지 확인해 주세요! 홀더와 열쇠를 반납하고 귀가하세요!',
-      ne:'सामान जाँच्नुहोस्! घर जानुअघि होल्डर र साँचो फिर्ता गर्नुहोस्!',
-      tl:'Tingnan kung may naiwan! Isauli ang mga holder at susi bago umuwi!',
-      my:'ပစ္စည်းကျန်မကျန် စစ်ပါ။ ပြန်မသွားမီ holder နှင့် သော့ကို ပြန်အပ်ပါ။'
+      ja:'忘れ物がないか確認して、すべてのホルダーを返却ボックスに入れてください。',
+      en:'Check your belongings and put all holders in the return box.',
+      zh:'请检查随身物品，并将所有卡套放入归还箱。',
+      vi:'Hãy kiểm tra đồ dùng và bỏ tất cả thẻ giữ vào hộp trả.',
+      ko:'잊은 물건이 없는지 확인하고 모든 홀더를 반납함에 넣어 주세요.',
+      ne:'सामान जाँच्नुहोस् र सबै होल्डर फिर्ता बाकसमा राख्नुहोस्।',
+      tl:'Tiyaking walang naiwan at ilagay ang lahat ng holder sa return box.',
+      my:'ပစ္စည်းမကျန်ခဲ့ကြောင်း စစ်ဆေးပြီး holder အားလုံးကို ပြန်အပ်ပုံးထဲထည့်ပါ။'
     }
   };
   const FX_BOOST=2.2,FX_OUTPUT=.92;

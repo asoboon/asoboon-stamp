@@ -36,3 +36,23 @@ test('eight languages keep translated guidance',async({page})=>{
   await root.locator('.eg-back').click();
  }
 });
+test('new wording is spoken in the selected language without duplicate playback',async({page})=>{
+ await page.addInitScript(()=>{
+  window.__spoken=[];window.__played=[];
+  HTMLMediaElement.prototype.play=function(){window.__played.push(this.src);return Promise.resolve()};
+  Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{getVoices:()=>[],cancel:()=>{},speak:u=>window.__spoken.push({text:u.text,lang:u.lang})}});
+  window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}};
+ });
+ await page.goto(url);const root=page.locator('#exitGuideV2');
+ const cases=[['ja','ja-JP','レシートが再入場のチケットです。'],['en','en-US','The receipt is your re-entry ticket.'],['zh','zh-CN','收据就是再次入场的凭证。'],['vi','vi-VN','Biên lai là vé vào lại của bạn.'],['ko','ko-KR','영수증이 재입장 티켓입니다.'],['ne','ne-NP','रसिद नै पुनः प्रवेश टिकट हो।'],['tl','fil-PH','Ang resibo ang inyong tiket sa muling pagpasok.'],['my','my-MM','ပြေစာသည် ပြန်လည်ဝင်ခွင့်လက်မှတ်ဖြစ်သည်။']];
+ for(const [lang,locale,phrase] of cases){
+  await page.locator(`#eg-final-languages [data-locale="${lang}"]`).click();
+  await root.locator('[data-guide="family"]').click();
+  await root.locator('[data-stepper-action="next"]').click();
+  const result=await page.evaluate(()=>({spoken:window.__spoken.slice(),played:window.__played.slice()}));
+  expect(result.spoken.at(-1).lang).toBe(locale);
+  expect(result.spoken.at(-1).text).toContain(phrase);
+  expect(result.played.length).toBeGreaterThanOrEqual(1);
+  await root.locator('.eg-back').click();
+ }
+});

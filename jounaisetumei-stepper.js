@@ -8,13 +8,13 @@
 
   const words={
     ja:{step:'ステップ',next:'次へ',prev:'前へ',done:'説明を終える'},
-    en:{step:'Step',next:'Next',prev:'Back',done:'Back to start'},
-    zh:{step:'步骤',next:'下一步',prev:'上一步',done:'返回首页'},
-    vi:{step:'Bước',next:'Tiếp theo',prev:'Quay lại',done:'Về màn hình đầu'},
-    ko:{step:'단계',next:'다음',prev:'이전',done:'처음 화면으로'},
-    ne:{step:'चरण',next:'अर्को',prev:'अघिल्लो',done:'सुरुमा फर्कनुहोस्'},
-    tl:{step:'Hakbang',next:'Susunod',prev:'Bumalik',done:'Bumalik sa simula'},
-    my:{step:'အဆင့်',next:'ရှေ့သို့',prev:'နောက်သို့',done:'အစသို့ ပြန်သွားရန်'}
+    en:{step:'Step',next:'Next',prev:'Back',done:'Finish guide'},
+    zh:{step:'步骤',next:'下一步',prev:'上一步',done:'结束说明'},
+    vi:{step:'Bước',next:'Tiếp theo',prev:'Quay lại',done:'Kết thúc hướng dẫn'},
+    ko:{step:'단계',next:'다음',prev:'이전',done:'안내 마치기'},
+    ne:{step:'चरण',next:'अर्को',prev:'अघिल्लो',done:'निर्देशन समाप्त'},
+    tl:{step:'Hakbang',next:'Susunod',prev:'Bumalik',done:'Tapusin ang gabay'},
+    my:{step:'အဆင့်',next:'ရှေ့သို့',prev:'နောက်သို့',done:'လမ်းညွှန်ပြီးဆုံးရန်'}
   };
 
   const style=document.createElement('style');
@@ -97,6 +97,7 @@
     const route=root.dataset.guideScreen,language=root.dataset.lang||'ja',f=farewell[language]||farewell.ja;
     const [heading,detail]=route==='leave'?f.leave:f.out;
     const panel=state.panel;
+    // Finish screen is a separate navigation state, not a completed transaction.
     panel.querySelectorAll('.eg-steps,.eg-stepper-progress,.eg-stepper-controls,.eg-stepper-pin,.eg-hint,.eg-quiet,.eg-detail-title,.eg-detail-lead').forEach(x=>x.remove());
     const box=document.createElement('div');box.className='eg-farewell';
     const title=document.createElement('strong');title.textContent=heading;

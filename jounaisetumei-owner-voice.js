@@ -59,9 +59,11 @@
     if(active()){
       halt();
       // Keep original short navigation tone, suppress device-generated step speech.
-      originals.step.call(api,route,null,direction);
-      if(manifest.entries?.[selected()]?.[norm(spokenStep)]){playback(spokenStep);return;}
-      return originals.step.call(api,route,spokenStep,direction);
+      // Exactly one navigation cue and one narration, never duplicate playback.
+      const hasClip=Boolean(manifest.entries?.[selected()]?.[norm(spokenStep)]);
+      originals.step.call(api,route,hasClip?null:spokenStep,direction);
+      if(hasClip)playback(spokenStep);
+      return;
     }
     halt();
     return originals.step.call(api,route,spokenStep,direction);
