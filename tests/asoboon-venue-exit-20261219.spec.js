@@ -59,3 +59,24 @@ test('new wording is spoken in the selected language without duplicate playback'
   await root.locator('.eg-back').click();
  }
 });
+
+for(const [width,height] of [[320,568],[844,390]]){
+ test('adult safety wording fits without scrolling at '+width+'x'+height,async({page})=>{
+  await page.setViewportSize({width,height});
+  await page.goto(url);
+  const r=page.locator('#exitGuideV2');
+  await r.locator('[data-guide="adult"]').click();
+  for(const text of ['赤ホルダーの保護者さまが残ってください。','黄色ホルダーがない場合は、外出前に受付スタッフへ確認してください。']){
+   const warning=r.getByText(text,{exact:true});
+   await expect(warning).toBeVisible();
+   const a=await warning.boundingBox();
+   expect(a.y).toBeGreaterThanOrEqual(0);
+   expect(a.y+a.height).toBeLessThanOrEqual(height);
+  }
+  const next=r.locator('[data-stepper-action="next"]');
+  const b=await next.boundingBox();
+  expect(b.y+b.height).toBeLessThanOrEqual(height);
+  await next.click();
+  await expect(r.locator('.eg-hint.eg-notice-amber')).toBeVisible();
+ });
+}
