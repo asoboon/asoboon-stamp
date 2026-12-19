@@ -127,7 +127,7 @@ voiceTest.describe('venue tablet owner-voice and per-step SFX',()=>{
     const enabled=await snapshot(page);
     voiceExpect(enabled.oldSpeech).toBe(initial.oldSpeech);
     await root.locator('[data-stepper-action="next"]').click();
-    checkFreshSpeech(enabled,await snapshot(page),'ja','すべてのホルダーを返却ボックスへ入れてください。');
+    checkFreshSpeech(enabled,await snapshot(page),'ja','全てのホルダーを返却ボックスへ入れて下さい。');
   });
 
   voiceTest('leave always speaks no re-entry; adult route does not play removed question',async({page})=>{

@@ -4,13 +4,16 @@ const url=pathToFileURL(path.resolve('jounaisetumei-core.html')).href;
 test.use({viewport:{width:1194,height:834},reducedMotion:'reduce'});
 test('family, adult, leave and localized closing',async({page})=>{
  await page.goto(url);const root=page.locator('#exitGuideV2');
- await expect(root.locator('[data-guide="family"]')).toContainText('（あとで戻る）');
+ const family=root.locator('[data-guide="family"]');
+ await expect(family).toContainText('（あとで戻る）');
+ const [cta,title]=await Promise.all([family.locator('.eg-choice-action').boundingBox(),family.locator('.eg-choice-title').boundingBox()]);
+ expect(cta.y+cta.height).toBeLessThanOrEqual(title.y+2);
  await root.locator('[data-guide="family"]').click();
  await expect(root.locator('.eg-step:not([hidden])')).toContainText('ロッカー');
  await root.locator('[data-stepper-action="next"]').click();
  await expect(root.locator('.eg-step:not([hidden])')).toContainText('レシートが再入場のチケットです。');
  await root.locator('[data-stepper-action="next"]').click();
- await expect(root.locator('.eg-step:not([hidden])')).toContainText('すべてのホルダーを返却ボックスへ入れてください。');
+ await expect(root.locator('.eg-step:not([hidden])')).toContainText('全てのホルダーを返却ボックスへ入れて下さい。');
  await root.locator('[data-stepper-action="next"]').click();
  await expect(root.locator('.eg-farewell')).toContainText('いってらっしゃいませ！');
  await root.locator('.eg-stepper-next[data-guide="home"]').click();
