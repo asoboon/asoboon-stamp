@@ -1221,7 +1221,8 @@ test('AirWAIT text link opens the configured WEB reception externally on user ta
   }));
   await page.goto(BASE,{waitUntil:'domcontentloaded'});
   // The responsive board retains hidden legacy links; target the displayed link only.
-  const link=page.locator('#v38Slots a[href*="airwait.jp"]:visible').first();
+  await expect(page.locator('#v613Board.v613-board')).toBeVisible();
+  const link=page.locator('#v613Board a[href*="airwait.jp"]').first();
   await expect(link).toBeVisible();
   const popupPromise=page.waitForEvent('popup');
   await link.click();
