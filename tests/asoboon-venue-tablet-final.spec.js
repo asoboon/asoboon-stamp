@@ -32,9 +32,9 @@ test('8言語の入口、持ち物、返却、再入場、禁止文を切替可�
   await expect(guide).toContainText('To re-enter, show the receipt at reception');
   await guide.locator('[data-guide="home"]').first().click();
   await guide.locator('[data-guide="adult"]').click();
-  await expect(guide).toContainText('Do you have a YELLOW holder?');
-  await guide.locator('[data-guide="adult-no"]').click();
-  await expect(guide).toContainText('ask reception BEFORE leaving');
+  await expect(guide.locator('.eg-question-sub')).toContainText('The guardian with the red holder must stay with the children.');
+  await expect(guide.locator('.eg-question')).toHaveCount(0);
+  await expect(guide).toContainText('If you do not have a yellow holder, ask reception before leaving.');
   await guide.locator('[data-guide="home"]').first().click();
   await guide.locator('[data-guide="leave"]').click();
   await expect(guide).toContainText('RE-ENTRY IS NOT ALLOWED');
@@ -131,7 +131,7 @@ test('横画面でも8言語と説明の可視性を維持',async({page})=>{
   await expect(page.locator('#exitGuideV2 .eg-intro h1')).toContainText('외출 및 재입장 안내');
   await page.locator('#exitGuideV2 [data-guide="adult"]').click();
   await expect(page.locator('#eg-cinema')).toBeHidden();
-  await expect(page.locator('#exitGuideV2')).toContainText('노란색 홀더를 가지고 계신가요?',{timeout:5000});
+  await expect(page.locator('#exitGuideV2')).toContainText('빨간 홀더를 가진 보호자가 아이 곁에 남아 주세요.',{timeout:5000});
 });
 test('音ON/OFFと8言語の音声が即時案内を妨げない',async({page})=>{
   await page.goto(target);
@@ -169,17 +169,16 @@ test('ボタンを押した同じ処理内で説明へ切り替わる',async({pa
     document.querySelector('#exitGuideV2 [data-guide="adult"]').click();
     return {
       elapsed:performance.now()-begin,
-      hasQuestion:document.querySelector('#exitGuideV2')?.innerText.includes('黄色ホルダーを持っていますか？'),
+      hasSafety:document.querySelector('#exitGuideV2')?.innerText.includes('赤ホルダーの保護者さまが残ってください。'),
       screen:window.__ASOBOON_CINEMA_TEST__?.screen(),
       cinemaActive:document.querySelector('#eg-cinema')?.classList.contains('active')
     };
   });
-  expect(immediate.hasQuestion).toBe(true);
+  expect(immediate.hasSafety).toBe(true);
   expect(immediate.screen).toBe('adult');
   expect(immediate.cinemaActive).toBe(false);
   expect(immediate.elapsed).toBeLessThan(400);
-  await expect(page.locator('#exitGuideV2 [data-guide="adult-no"]')).toBeVisible();
-  await page.locator('#exitGuideV2 [data-guide="adult-no"]').click();
+  await expect(page.locator('#exitGuideV2 [data-guide="adult-no"]')).toHaveCount(0);
   await expect(page.locator('#exitGuideV2')).toContainText('外出前に受付スタッフへ確認してください。');
 });
 
@@ -227,7 +226,8 @@ test('音量スライダーで効果音を調節できる・音声設定も維�
   await expect(slider).toHaveAttribute('aria-label','FX volume');
   await expect(audio).toContainText('Sound ON');
   await guide.locator('[data-guide="adult"]').click();
-  await expect(guide).toContainText('Do you have a YELLOW holder?');
+  await expect(guide.locator('.eg-question-sub')).toContainText('The guardian with the red holder must stay with the children.');
+  await expect(guide.locator('.eg-question')).toHaveCount(0);
   await expect(slider).toBeVisible();
   await audio.click();
   await expect(audio).toHaveAttribute('aria-pressed','false');

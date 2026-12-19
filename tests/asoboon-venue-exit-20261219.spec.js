@@ -1,7 +1,7 @@
 const {test,expect}=require('@playwright/test');
 const {pathToFileURL}=require('node:url');const path=require('node:path');
 const url=pathToFileURL(path.resolve('jounaisetumei-core.html')).href;
-test.use({launchOptions:{executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'},viewport:{width:1194,height:834},reducedMotion:'reduce'});
+test.use({viewport:{width:1194,height:834},reducedMotion:'reduce'});
 test('family, adult, leave and localized closing',async({page})=>{
  await page.goto(url);const root=page.locator('#exitGuideV2');
  await expect(root.locator('[data-guide="family"]')).toContainText('（あとで戻る）');
