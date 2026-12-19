@@ -52,7 +52,7 @@
   };
   api.announce=function(destination,spokenStep){
     const text=spokenStep||api.prompt?.(destination,selected());
-    if(active()){if(text)playback(text);return;}
+    if(active()&&text&&manifest.entries?.[selected()]?.[norm(text)]){playback(text);return;}
     return originals.announce.call(api,destination,spokenStep);
   };
   api.step=function(route,spokenStep,direction){
@@ -60,8 +60,8 @@
       halt();
       // Keep original short navigation tone, suppress device-generated step speech.
       originals.step.call(api,route,null,direction);
-      playback(spokenStep);
-      return;
+      if(manifest.entries?.[selected()]?.[norm(spokenStep)]){playback(spokenStep);return;}
+      return originals.step.call(api,route,spokenStep,direction);
     }
     halt();
     return originals.step.call(api,route,spokenStep,direction);

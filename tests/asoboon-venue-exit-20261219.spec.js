@@ -1,0 +1,38 @@
+const {test,expect}=require('@playwright/test');
+const {pathToFileURL}=require('node:url');const path=require('node:path');
+const url=pathToFileURL(path.resolve('jounaisetumei-core.html')).href;
+test.use({launchOptions:{executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'},viewport:{width:1194,height:834},reducedMotion:'reduce'});
+test('family, adult, leave and localized closing',async({page})=>{
+ await page.goto(url);const root=page.locator('#exitGuideV2');
+ await expect(root.locator('[data-guide="family"]')).toContainText('（あとで戻る）');
+ await root.locator('[data-guide="family"]').click();
+ await expect(root.locator('.eg-step:not([hidden])')).toContainText('ロッカー');
+ await root.locator('[data-stepper-action="next"]').click();
+ await expect(root.locator('.eg-step:not([hidden])')).toContainText('レシートが再入場のチケットです。');
+ await root.locator('[data-stepper-action="next"]').click();
+ await expect(root.locator('.eg-step:not([hidden])')).toContainText('すべてのホルダーを返却ボックスへ入れてください。');
+ await root.locator('[data-stepper-action="next"]').click();
+ await expect(root.locator('.eg-farewell')).toContainText('いってらっしゃいませ！');
+ await root.locator('.eg-stepper-next[data-guide="home"]').click();
+ await root.locator('[data-guide="adult"]').click();
+ await expect(root.locator('.eg-detail-title')).toHaveText('大人だけ外に出る');
+ await expect(root.locator('.eg-question-sub')).toContainText('赤ホルダーの保護者さまが残ってください。');
+ await expect(root.locator('.eg-question')).toHaveCount(0);
+ await expect(root.locator('.eg-stepper-active')).toBeVisible();
+ await root.locator('.eg-back').click();
+ await root.locator('[data-guide="leave"]').click();
+ await root.locator('[data-stepper-action="next"]').click();
+ await root.locator('[data-stepper-action="next"]').click();
+ await expect(root.locator('.eg-farewell')).toContainText('ご利用ありがとうございました！');
+});
+test('eight languages keep translated guidance',async({page})=>{
+ await page.goto(url);const root=page.locator('#exitGuideV2');
+ const cases=[['ja','レシートが再入場のチケットです。'],['en','The receipt is your re-entry ticket.'],['zh','收据就是再次入场的凭证。'],['vi','Biên lai là vé vào lại của bạn.'],['ko','영수증이 재입장 티켓입니다.'],['ne','रसिद नै पुनः प्रवेश टिकट हो।'],['tl','Ang resibo ang inyong tiket sa muling pagpasok.'],['my','ပြေစာသည် ပြန်လည်ဝင်ခွင့်လက်မှတ်ဖြစ်သည်။']];
+ for(const [lang,expected] of cases){
+  await page.locator('#eg-final-languages').locator(`[data-locale="${lang}"]`).evaluate(el=>el.click());
+  await root.locator('[data-guide="family"]').click();
+  await root.locator('[data-stepper-action="next"]').click();
+  await expect(root.locator('.eg-step:not([hidden])')).toContainText(expected);
+  await root.locator('.eg-back').click();
+ }
+});

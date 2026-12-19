@@ -41,8 +41,8 @@
       my:'ပြေစာကို သေချာသိမ်းပါ။ ပြန်လာသည့်အခါ ဧည့်ကြိုဌာနတွင် ပြပါ။'
     },
     adult:{
-      ja:'黄色ホルダーを持っているかな？ 画面で選んでね！',
-      en:'Do you have a yellow holder? Please choose on the screen!',
+      ja:'黄色ホルダーを持って外に出てね！',
+      en:'Take your yellow holder when going outside!',
       zh:'您有黄色卡套吗？请选择屏幕上的选项！',
       vi:'Bạn có thẻ màu vàng không? Hãy chọn trên màn hình nhé!',
       ko:'노란색 홀더가 있나요? 화면에서 선택해 주세요!',
@@ -71,7 +71,7 @@
       my:'ခဏစောင့်ပါ။ အပြင်မထွက်မီ ဧည့်ကြိုဝန်ထမ်းကို မေးပါ။'
     },
     leave:{
-      ja:'忘れ物はないかな？ ホルダーと鍵を返してから、お帰りください！',
+      ja:'忘れ物はないかな？ すべてのホルダーを返却ボックスに入れてね！',
       en:'Check for your belongings! Return all holders and the locker key before leaving!',
       zh:'请检查随身物品！离园前归还卡套和钥匙！',
       vi:'Kiểm tra hành lý nhé! Hãy trả thẻ giữ và chìa khóa trước khi về!',

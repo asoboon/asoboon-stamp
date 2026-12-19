@@ -7,7 +7,7 @@
   window.__ASOBOON_GUIDE_STEPPER__=true;
 
   const words={
-    ja:{step:'ステップ',next:'次へ',prev:'前へ',done:'最初の画面へ戻る'},
+    ja:{step:'ステップ',next:'次へ',prev:'前へ',done:'説明を終える'},
     en:{step:'Step',next:'Next',prev:'Back',done:'Back to start'},
     zh:{step:'步骤',next:'下一步',prev:'上一步',done:'返回首页'},
     vi:{step:'Bước',next:'Tiếp theo',prev:'Quay lại',done:'Về màn hình đầu'},
@@ -81,7 +81,33 @@
     #exitGuideV2.eg-motion-off .eg-stepper-active .eg-steps .eg-step:not([hidden]){animation:none!important}
   `;
   document.head.appendChild(style);
-  let state=null;
+  let state=null,finishTimer=0;
+  const farewell={
+    ja:{out:['いってらっしゃいませ！','お戻りをお待ちしております。'],leave:['ご利用ありがとうございました！','また遊びに来てくださいね。'],back:'案内トップに戻る'},
+    en:{out:['Have a good outing!','We look forward to welcoming you back.'],leave:['Thank you for visiting!','Please come play again!'],back:'Back to guide'},
+    zh:{out:['祝您外出愉快！','期待您回来！'],leave:['感谢您的光临！','欢迎再次来玩！'],back:'返回指南首页'},
+    vi:{out:['Chúc bạn ra ngoài vui vẻ!','Chúng tôi mong bạn quay lại.'],leave:['Cảm ơn bạn đã ghé thăm!','Hẹn gặp lại bạn!'],back:'Về trang đầu'},
+    ko:{out:['다녀오세요!','다시 오시길 기다리겠습니다.'],leave:['이용해 주셔서 감사합니다!','또 놀러 오세요!'],back:'안내 처음으로'},
+    ne:{out:['राम्रोसँग जानुहोस्!','तपाईं फर्कनुहुने प्रतीक्षामा छौँ।'],leave:['आउनुभएकोमा धन्यवाद!','फेरि खेल्न आउनुहोस्!'],back:'सुरुमा फर्कनुहोस्'},
+    tl:{out:['Ingat sa paglabas!','Hihintayin namin ang inyong pagbabalik.'],leave:['Salamat sa pagbisita!','Bumisita ulit kayo!'],back:'Bumalik sa simula'},
+    my:{out:['အပြင်ထွက်ရာတွင် ပျော်ရွှင်ပါစေ။','ပြန်လာမည့်အချိန်ကို စောင့်မျှော်နေပါသည်။'],leave:['လာရောက်အသုံးပြုပေးသည့်အတွက် ကျေးဇူးတင်ပါသည်။','နောက်တစ်ခါ ထပ်လာကစားပါနော်။'],back:'အစသို့ ပြန်သွားရန်'}
+  };
+  function finish(){
+    if(!state)return;
+    const route=root.dataset.guideScreen,language=root.dataset.lang||'ja',f=farewell[language]||farewell.ja;
+    const [heading,detail]=route==='leave'?f.leave:f.out;
+    const panel=state.panel;
+    panel.querySelectorAll('.eg-steps,.eg-stepper-progress,.eg-stepper-controls,.eg-stepper-pin,.eg-hint,.eg-quiet,.eg-detail-title,.eg-detail-lead').forEach(x=>x.remove());
+    const box=document.createElement('div');box.className='eg-farewell';
+    const title=document.createElement('strong');title.textContent=heading;
+    const body=document.createElement('p');body.textContent=detail;
+    box.append(title,body);panel.querySelector('.eg-header').after(box);
+    const action=document.createElement('button');action.type='button';action.className='eg-stepper-next';action.textContent=f.back;action.dataset.guide='home';panel.append(action);
+    window.__ASOBOON_AUDIO__?.step(route,heading+' '+detail,'next');
+    state=null;
+    clearTimeout(finishTimer);finishTimer=setTimeout(()=>root.querySelector('.eg-header button[data-guide="home"]')?.click(),15000);
+  }
+
 
   function lang(){return words[root.dataset.lang]||words.ja;}
   function updateLabels(){
@@ -118,9 +144,9 @@
   }
   function init(){
     const panel=root.querySelector(':scope > .eg-detail');
-    if(state?.panel===panel)return; // one initialization per rendered guide
-    state=null;
-    if(!panel||!['family','adult-yes','leave'].includes(root.dataset.guideScreen))return;
+    if(state?.panel===panel||panel?.querySelector('.eg-farewell'))return; // retain farewell and its return timer
+    state=null;clearTimeout(finishTimer);
+    if(!panel||!['family','adult','adult-yes','leave'].includes(root.dataset.guideScreen))return;
     const group=panel.querySelector('.eg-steps');
     const steps=[...(group?.children||[])].filter(x=>x.classList.contains('eg-step'));
     if(steps.length<2)return;
@@ -180,7 +206,7 @@
       show(state.index-1);
       window.__ASOBOON_AUDIO__?.step(root.dataset.guideScreen,spokenStep(root.dataset.guideScreen),'prev');
     }else if(state.index===state.steps.length-1){
-      root.querySelector('.eg-header button[data-guide="home"]')?.click();
+      finish();
     }else{
       show(state.index+1);
       window.__ASOBOON_AUDIO__?.step(root.dataset.guideScreen,spokenStep(root.dataset.guideScreen),'next');
