@@ -29,12 +29,13 @@ test('旧画面から独立した3択を操作でき、次の案内へ即移動'
   await expect(guide.locator('[data-guide="adult"]')).toBeVisible({timeout:2500});
   await guide.locator('[data-motion-toggle]').click();
   await guide.locator('[data-guide="adult"]').click();
-  await expect(guide).toContainText('黄色ホルダーを持っていますか？');
+  await expect(guide).toContainText('赤ホルダーの保護者さまが残ってください。');
+  await expect(guide).not.toContainText('黄色いホルダーを持っていますか？');
 });
 
 test('ラッパーは退場時間システムを起動せず、新版だけを読み込む',async({page})=>{
   await page.goto(pathToFileURL(path.resolve('jounaisetumei.html')).href,{waitUntil:'domcontentloaded'});
-  await expect(page.locator('#tabletCore')).toHaveAttribute('src',/jounaisetumei-core\.html\?tablet_release=v5-step-sound-voice-20261016-r100/);
+  await expect(page.locator('#tabletCore')).toHaveAttribute('src',/jounaisetumei-core\.html\?tablet_release=20261219-exit-v2/);
   const source=await page.locator('body').textContent();
   expect(source).not.toMatch(/退場時間|asoboon-calendar/);
   await expect(page.frameLocator('#tabletCore').locator('#exitGuideV2')).toBeVisible();

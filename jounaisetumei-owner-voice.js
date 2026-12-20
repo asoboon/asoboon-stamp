@@ -52,15 +52,21 @@
   };
   api.announce=function(destination,spokenStep){
     const text=spokenStep||api.prompt?.(destination,selected());
-    if(active()){if(text)playback(text);return;}
+    if(active()&&text&&manifest.entries?.[selected()]?.[norm(text)]){playback(text);return;}
+    // Never expose a prior clip as this tap's narration; changed copy uses the selected locale.
+    halt();
+    lastFile='';
     return originals.announce.call(api,destination,spokenStep);
   };
   api.step=function(route,spokenStep,direction){
     if(active()){
       halt();
       // Keep original short navigation tone, suppress device-generated step speech.
-      originals.step.call(api,route,null,direction);
-      playback(spokenStep);
+      // Exactly one navigation cue and one narration, never duplicate playback.
+      const hasClip=Boolean(manifest.entries?.[selected()]?.[norm(spokenStep)]);
+      originals.step.call(api,route,hasClip?null:spokenStep,direction);
+      if(hasClip)playback(spokenStep);
+      else lastFile='';
       return;
     }
     halt();
@@ -74,7 +80,7 @@
     let previousLang=selected();
     new MutationObserver(()=>{
       const currentLang=selected();
-      if(currentLang!==previousLang){previousLang=currentLang;halt();}
+      if(currentLang!==previousLang){previousLang=currentLang;lastFile='';halt();}
     }).observe(langRoot,{attributes:true,attributeFilter:['data-lang']});
   }
   // The original UI button closes over the original setMuted(), so wrapping the

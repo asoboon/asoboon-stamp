@@ -6,6 +6,11 @@ on:
       - 'jounaisetumei-core.html'
       - 'jounaisetumei-final.js'
       - 'jounaisetumei-audio.js'
+      - 'jounaisetumei-delight.js'
+      - 'jounaisetumei-owner-voice.js'
+      - 'jounaisetumei-stepper.js'
+      - 'tests/asoboon-venue-exit-20261219.spec.js'
+      - 'tests/asoboon-venue-tablet-*-cases.cjs'
       - 'tests/asoboon-venue-tablet-final.spec.js'
       - 'jounaisetumei.html'
       - 'tests/asoboon-venue-tablet-v6.spec.js'
@@ -37,6 +42,11 @@ on:
       - 'jounaisetumei-core.html'
       - 'jounaisetumei-final.js'
       - 'jounaisetumei-audio.js'
+      - 'jounaisetumei-delight.js'
+      - 'jounaisetumei-owner-voice.js'
+      - 'jounaisetumei-stepper.js'
+      - 'tests/asoboon-venue-exit-20261219.spec.js'
+      - 'tests/asoboon-venue-tablet-*-cases.cjs'
       - 'tests/asoboon-venue-tablet-final.spec.js'
       - 'jounaisetumei.html'
       - 'tests/asoboon-venue-tablet-v6.spec.js'
@@ -117,7 +127,7 @@ jobs:
         run: |
           node --check jounaisetumei-final.js
           node --check jounaisetumei-audio.js
-          npx playwright test tests/asoboon-venue-tablet-final.spec.js --workers=1
+          npx playwright test tests/asoboon-venue-tablet-final.spec.js tests/asoboon-venue-exit-20261219.spec.js --workers=1
       - name: HOME layout and timeguide reflection regression
         run: node --test tests/asoboon-home-layout-timeguide.test.mjs
       - name: Multilingual reception dictionary and display-only contract

@@ -51,6 +51,11 @@
  #exitGuideV2 .eg-home .eg-choice-sub{grid-column:2!important;grid-row:2!important;width:100%!important;font-size:11px!important;line-height:1!important;padding:0!important;border:0!important;background:transparent!important;color:inherit!important}
  #exitGuideV2 .eg-home .eg-choice-action{grid-column:1/span 2!important;grid-row:3!important;width:100%!important;max-width:none!important;height:38px!important;min-height:38px!important;font-size:12px!important;padding:2px 5px!important;margin:0!important;line-height:1.05!important}
  #exitGuideV2 .eg-home .eg-choice-action svg{display:none!important}
+ #exitGuideV2 .eg-home .eg-choice[data-guide="family"]{grid-template-rows:38px auto auto!important}
+ #exitGuideV2 .eg-home .eg-choice[data-guide="family"] .eg-choice-action{grid-row:1!important}
+ #exitGuideV2 .eg-home .eg-choice[data-guide="family"] .eg-choice-index{grid-row:2/span 2!important}
+ #exitGuideV2 .eg-home .eg-choice[data-guide="family"] .eg-choice-title{grid-row:2!important}
+ #exitGuideV2 .eg-home .eg-choice[data-guide="family"] .eg-choice-sub{grid-row:3!important}
  #exitGuideV2 .eg-detail .eg-answer-buttons{min-height:0!important;grid-template-rows:minmax(0,1fr)!important}
  #exitGuideV2 .eg-detail .eg-answer{min-height:0!important;max-height:100%!important;padding:3px!important;gap:2px!important;font-size:16px!important;line-height:1!important}
  #exitGuideV2 .eg-detail .eg-answer small{font-size:11px!important;line-height:1.1!important}

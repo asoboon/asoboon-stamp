@@ -25,26 +25,26 @@ test('小道具は選んだ案内で一度だけ動き、注意画面と戻る�
   await expect(root).not.toHaveAttribute('data-delight-route',/.+/);
   await root.locator('[data-guide="adult"]').click();
   await expect(root).toHaveAttribute('data-delight-route','adult');
-  await root.locator('[data-guide="adult-no"]').click();
-  await expect(root).not.toHaveAttribute('data-delight-route',/.+/);
+  await expect(root.locator('[data-guide="adult-no"]')).toHaveCount(0);
   await expect(root).toContainText('外出前に受付スタッフへ確認してください。');
+  await root.locator('[data-guide="home"]').first().click();
+  await expect(root).not.toHaveAttribute('data-delight-route',/.+/);
   await expect(root.locator('[data-guide="time"]')).toHaveCount(0);
 });
 
 test('大人・帰るに固有の動きがあり、次画面を待たせない',async({page})=>{
   await page.goto(target);
   const root=page.locator('#exitGuideV2');
-  await root.locator('[data-guide="adult"]').click();
   const ready=await page.evaluate(()=>{
-    const t=performance.now();document.querySelector('#exitGuideV2 [data-guide="adult-yes"]').click();
+    const t=performance.now();document.querySelector('#exitGuideV2 [data-guide="adult"]').click();
     return {
       elapsed:performance.now()-t,
-      hasContent:document.querySelector('#exitGuideV2')?.innerText.includes('黄色ホルダーを持って、外出できます')
+      hasContent:document.querySelector('#exitGuideV2')?.innerText.includes('黄色ホルダーを持って外に出る')
     };
   });
   expect(ready.elapsed).toBeLessThan(400);
   expect(ready.hasContent).toBe(true);
-  await expect(root).toHaveAttribute('data-delight-route','adult-yes');
+  await expect(root).toHaveAttribute('data-delight-route','adult');
   const proud=await root.locator('.eg-steps .eg-step:first-child .eg-holder').evaluate(el=>getComputedStyle(el).animationName);
   expect(proud).toContain('eg-delight-proud');
   await root.locator('[data-guide="home"]').first().click();
