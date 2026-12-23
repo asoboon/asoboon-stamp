@@ -24,7 +24,8 @@ test('visibility check owns loading lock through its awaited decision',()=>{
   for(const code of [source,bundle]){
     const branch=code.indexOf("if(reason==='AIRWAIT_CROWD_EMPTY'){");
     const start=code.indexOf('if(!crowdClosed&&',branch);
-    const check=code.indexOf('await m.check(',start);
+    const check=code.indexOf('await pj;',start);
+    assert.match(code.slice(check,code.indexOf('crowdLoading=false;',start)),/m\?\.allHidden\(publicStatus\?\.waitTypes/,'awaited public response is checked before releasing lock');
     const lockRelease=code.indexOf('crowdLoading=false;',start);
     assert.ok(branch>=0&&start>branch&&check>start,'visibility check remains on empty/error path');
     assert.match(code.slice(start,check),/NO_MATCH/,'fresh no-match results bypass saved positive quotas');

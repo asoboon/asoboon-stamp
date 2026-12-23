@@ -603,7 +603,9 @@ let crowdHiddenConfirmed=false,crowdPublicFlags=null,crowdFlagsDate='';
 let publicReception={verified:false,source:'initial',slots:[]};
 function scheduleCrowd(){
 clearTimeout(crowdPollTimer);crowdPollTimer=0;
-if(currentView()!=='home'||day?.isClosed||(crowdClosed&&publicReception?.verified!==true))return;
+if(currentView()!=='home'||day?.isClosed||document.hidden)return;
+// Empty or unverified reads are not terminal: AirWAIT can reopen slots.
+if(nowJst().minutes>=clockMinutes(businessForBoard()?.closingTime))return;
 const now=Date.now(),wait=crowdRetryAt>now?Math.min(30000,crowdRetryAt-now):crowdAt?(crowdReadOnly()?180e3:30e3):15e3
 crowdPollTimer=setTimeout(()=>{crowdPollTimer=0;fetchCrowd(true)},wait)
 }
@@ -996,9 +998,9 @@ try{return await job}finally{if(pf?.job===job)pf=null}
 }
 async function fetchCrowd(force=false,manual=false){
 if(document.hidden||currentView()!=='home'||crowdLoading)return;
-if(Date.now()<crowdRetryAt){void publicRead().catch(()=>{});scheduleCrowd();return}
+if(Date.now()<crowdRetryAt&&!manual){scheduleCrowd();return}
 const fresh=!force&&crowdSlots&&!crowdStale&&Date.now()-crowdAt<30000;
-if(fresh&&!ep&&publicReception?.source!=='initial'){scheduleCrowd();return}
+if(fresh&&!ep&&publicReception?.verified===true&&Date.now()-Date.parse(publicReception.fetchedAt)<30000){scheduleCrowd();return}
 crowdLoading=true;crowdError='';crowdClosed=false;
 if(crowdFlagsDate!==String(day?.operationalDate||'')){crowdPublicFlags=null;crowdFlagsDate=''}
 const earlyP=ep;ep=null;
