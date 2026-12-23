@@ -296,19 +296,15 @@ function buildPublicBoard(){
     lineActionEnabled:channel==='LINE_STORE'&&validSlot.synthetic===true&&data.isOpen===true&&jstMinutes()>=570,
     previewEnabled:previewEnabled&&channel==='LINE_STORE'&&data.isOpen===true&&publicCount(validSlot.slot)>0&&jstMinutes()>=570
    }):publicPendingChannel(label,{isLine:channel==='LINE_STORE'});
-   // Each channel has its own entry clock, distinct from the opening clock.
+   // Round title is the shared schedule. Individual call forecasts belong
+   // only to the personal ticket screen, never to the public count board.
    cell.querySelector('.v615-channel-time')?.remove();
-   cell.appendChild(elem('small','v615-channel-time',metadata.entry));
-   // Design #236: compact the verified count and entry time into the existing
-   // native action. This only moves presentation nodes; do not create links,
-   // change eligibility, reuse stale numbers or alter ticket issuance.
    const action=cell.querySelector(':scope > :is(a.v615-channel-action[href],button.v615-channel-action:not([disabled]))');
    const count=cell.querySelector(':scope > .v615-channel-count');
-   const time=cell.querySelector(':scope > .v615-channel-time');
-   if(action&&count&&time&&publicCount(validSlot?.slot)>0){
+   if(action&&count&&publicCount(validSlot?.slot)>0){
     const label=action.getAttribute('aria-label')||action.textContent.trim();
-    action.setAttribute('aria-label',[label,metadata.entry,count.textContent].join(' / '));
-    action.replaceChildren(count,time);
+    action.setAttribute('aria-label',[label,groupTitle,count.textContent].join(' / '));
+    action.replaceChildren(count);
     action.classList.add('v618-number-action');
     cell.classList.add('v618-actionable');
    }
@@ -388,7 +384,7 @@ function buildBoard(){
    or remaining counts. Unpublished rows must never become bookable. */
 /* Tomorrow is a calendar plan only, never an AirWAIT availability claim. */
 const TOMORROW_COPY={
- ja:['WEB受付','LINE・現地受付','明日7:00〜','明日9:30〜','受付開始前','予定枠です。受付可否・残人数は当日ご確認ください。','明日は休館日です。受付はありません。','明日の営業予定を確認しています。','営業日カレンダーで確認 ↗','すぐ入場','午前の回','14:00から','の回','頃'],
+ ja:['WEB受付','LINE・現地受付','7:00〜','9:30〜','受付開始前','予定枠です。受付可否・残人数は当日ご確認ください。','明日は休館日です。受付はありません。','明日の営業予定を確認しています。','営業日カレンダーで確認 ↗','すぐ入場','午前の回','14:00から','の回','頃'],
  en:['WEB tickets','LINE / On-site','Tomorrow 7:00','Tomorrow 9:30','Not open yet','Planned sessions. Check availability on the day.','Closed tomorrow. No reception.','Checking tomorrow’s schedule.','Business calendar ↗','Immediate entry','Morning session','From 14:00',' session',' approx.'],
  'zh-CN':['WEB取号','LINE／现场','明天7:00起','明天9:30起','尚未开始','计划场次。当天确认名额和取号状态。','明天休馆，不受理取号。','正在确认明天的营业安排。','营业日历 ↗','立即入场','上午场','14:00起','场','左右'],
  ko:['WEB 접수','LINE·현장 접수','내일 7:00부터','내일 9:30부터','접수 시작 전','예정 회차입니다. 당일 접수 가능 여부를 확인하세요.','내일 휴관합니다. 접수 없음.','내일 운영 일정을 확인 중입니다.','영업일 달력 ↗','즉시 입장','오전 회차','14:00부터',' 회차','경'],
@@ -409,12 +405,13 @@ function tomorrowPlanMarkup(day,date){
  const web=profile.rounds.some(r=>r.web);
  const panel=(kind,label,hours)=>'<div class="v616-booking-panel" data-channel="'+kind+'"><div class="v616-booking-head"><strong class="v616-booking-title">'+esc(label)+'</strong><small class="v616-booking-hours">'+esc(hours)+'</small></div></div>';
  const channels='<section id="v616BookingChannels" class="v616-booking-channels">'+(web?panel('web',t[0],t[2]):'')+panel('line',t[1],t[3])+'</section>';
- const entry=value=>String(value||'').replace('すぐ入場',t[9]).replace('14:00から',t[11]).replace('頃',t[13]);
  const title=value=>String(value||'').replace('すぐ入場',t[9]).replace('午前の回',t[10]).replace('14:00から',t[11]).replace('の回',t[12]);
- const rows=profile.rounds.map(r=>'<div class="v617-plan-row"><strong class="v617-plan-title">'+esc(title(r.title))+'</strong><div class="v617-plan-times">'+
-  (web?'<span data-channel="web">'+esc(r.web?entry(r.web.entry):'—')+'</span>':'')+
-  '<span data-channel="line">'+esc(r.line?entry(r.line.entry):'—')+'</span></div><small class="v617-plan-state">'+esc(t[4])+'</small></div>').join('');
- return wrap(channels+'<div class="v617-plan-rows" data-dual="'+(web?'true':'false')+'">'+rows+'</div><p class="v617-plan-note">'+esc(t[5])+'</p>');
+ const words=publicGroupLabels(language());
+ const count=(kind,available)=>'<span class="v617-plan-count" data-channel="'+kind+'" data-planned="'+Boolean(available)+'" aria-label="'+esc((kind==='web'?t[0]:t[1])+' '+(available?'—':words[3]))+'">'+(available?'—':'')+'</span>';
+ const rows=profile.rounds.map(r=>'<div class="v617-plan-row"><div class="v617-plan-round"><strong class="v617-plan-title">'+esc(title(r.title))+'</strong>'+(r.forecast?'<span class="v617-plan-forecast"><small>'+esc(words[0])+'</small><strong>—</strong></span>':'')+'</div><div class="v617-plan-counts">'+(web?count('web',r.web):'')+count('line',r.line)+'</div></div>').join('');
+ const headings=L[language()]||L.ja;
+ const header='<div class="v617-plan-column-head"><span>'+esc(headings[1])+'</span><div class="v617-plan-counts">'+(web?'<span>'+esc(headings[2])+'</span>':'')+'<span>'+esc(headings[3])+'</span></div></div>';
+ return wrap(channels+'<div class="v617-plan-rows" data-dual="'+web+'">'+header+rows+'</div><p class="v617-plan-note">'+esc(t[5])+'</p>');
 }
 function renderTomorrowPlan(host){
  const data=window.ASOBOON_TOMORROW_PLAN,placeholder=host.querySelector('#v617TomorrowPlan');
@@ -496,8 +493,14 @@ function apply(){
  if(sessions?.hidden)sessions.hidden=false;
  if(fold&&!fold.open)fold.open=true;
 }
-let pending=false;
-function schedule(){if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;apply()})}
+// Do not replace a usable link with its cosmetic compact clone between
+// pointerdown and click. Actual availability updates remain authoritative.
+let pressing=false,pressTimer=0,pending=false;
+function finishPress(){if(!pressing)return;clearTimeout(pressTimer);pressTimer=setTimeout(()=>{pressing=false;schedule()},0)}
+root.addEventListener('pointerdown',e=>{if(e.target?.closest?.('#v38Slots a[href*="airwait.jp"]')){pressing=true;clearTimeout(pressTimer);pressTimer=setTimeout(()=>{pressing=false;schedule()},1500)}},true);
+window.addEventListener('pointerup',finishPress,true);
+window.addEventListener('pointercancel',finishPress,true);
+function schedule(){if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;if(!pressing)apply()})}
 let lastPublicRetry=0;
 root.addEventListener('click',e=>{
  if(!e.target?.closest?.('#v615RetrySlots'))return;

@@ -540,9 +540,13 @@ async function refreshStatus({manual=false}={}){
 }
 
 // Public, read-only AirWAIT number list. Keep personal owner-bound status separate.
-// Fetch only when the visitor expands the list, and never persist other tickets.
+// Always visible; fetch on mount, never persist other tickets.
 const NUMBER_LIST_REFRESH_MS=45000;
+// The Worker has a 20s read budget. Keep the hard deadline just above it;
+// surface a slow response early rather than aborting a valid in-flight read.
 const NUMBER_LIST_TIMEOUT_MS=21000;
+const NUMBER_LIST_SLOW_MS=3000;
+let numberListRetryDelay=NUMBER_LIST_REFRESH_MS,numberListRateUntil=0,numberListFailures=0;
 const NUMBER_LIST_STATES=new Set(['calling','processing','hold','waiting']);
 const NUMBER_LIST_COPY=Object.freeze({
  ja:{title:'受付番号一覧',hint:'呼出中・待機中の番号を見る',checking:'AirWAITの最新番号を確認しています…',empty:'現在、呼出中・待機中の番号はありません。',failed:'番号一覧を更新できませんでした。「更新」で再確認してください。',stale:'最新の番号を確認できません。更新して再確認してください。',updated:'最終更新',refresh:'↻ 更新',refreshing:'確認中…',calling:'呼出中',processing:'ご案内中',hold:'保留中',waiting:'待機中',live:'45秒ごとに自動更新'},
@@ -553,15 +557,25 @@ const NUMBER_LIST_COPY=Object.freeze({
  ne:{title:'टोकन नम्बर सूची',hint:'बोलाइएका र पर्खिरहेका नम्बर',checking:'नयाँ नम्बर जाँच हुँदैछ…',empty:'अहिले बोलाइएका वा पर्खिरहेका नम्बर छैनन्।',failed:'सूची अपडेट गर्न सकिएन।',stale:'नयाँ नम्बर पुष्टि भएन।',updated:'अपडेट',refresh:'↻ फेरि जाँच',refreshing:'जाँच हुँदै…',calling:'बोलाउँदै',processing:'सेवा हुँदै',hold:'रोकिएको',waiting:'पर्खिरहेको',live:'४५ सेकेन्डमा अद्यावधिक'},
  kmr:{title:'Lîsteya hejmarên qeydkirinê',hint:'Hejmarên hatine bangkirin û li bendê',checking:'Hejmarên nû têne kontrolkirin…',empty:'Niha hejmarên li bendê an bangkirî tune ne.',failed:'Lîste nehat nûkirin. Dîsa biceribîne.',stale:'Hejmarên nû nehatin piştrastkirin.',updated:'Nûkirin',refresh:'↻ Nû bike',refreshing:'Tê kontrolkirin…',calling:'Bang dikin',processing:'Tê pêşwazîkirin',hold:'Rawestayî',waiting:'Li bendê',live:'Her 45 çirkeyan nû dibe'}
 });
+const NUMBER_LIST_RECOVERY_COPY={
+ ja:{slow:'通信に時間がかかっています。受付番号を確認中です。',retry:'自動で再確認します。',limited:'通信が集中しています。時間をおいて自動で再確認します。'},
+ en:{slow:'The connection is taking longer than usual. Checking ticket numbers…',retry:'Retrying automatically.',limited:'Too many requests. We will check again automatically.'},
+ 'zh-CN':{slow:'网络响应较慢，正在确认号码…',retry:'将自动重试。',limited:'请求过于频繁，稍后自动重试。'},
+ ko:{slow:'연결이 지연되고 있습니다. 번호 확인 중…',retry:'자동으로 다시 확인합니다.',limited:'요청이 많습니다. 잠시 후 자동으로 확인합니다.'},
+ vi:{slow:'Kết nối đang chậm. Đang kiểm tra số…',retry:'Tự động thử lại.',limited:'Quá nhiều yêu cầu. Sẽ tự động kiểm tra lại sau.'},
+ ne:{slow:'जडानमा समय लागिरहेको छ। नम्बर जाँच हुँदैछ…',retry:'स्वतः फेरि जाँच हुनेछ।',limited:'धेरै अनुरोध छन्। केही समयपछि स्वतः जाँच हुनेछ।'},
+ kmr:{slow:'Girêdan hêdî ye. Hejmar têne kontrolkirin…',retry:'Bi xweber dîsa tê kontrolkirin.',limited:'Gelek daxwaz hene. Dû re dê bi xweber were kontrolkirin.'}
+};
 function numberListLabels(){
  const lang=String(window.ASOBOON_I18N?.language||document.documentElement.lang||'ja');
- return NUMBER_LIST_COPY[lang]||NUMBER_LIST_COPY[lang.startsWith('zh')?'zh-CN':'ja'];
+ const key=NUMBER_LIST_COPY[lang]?lang:lang.startsWith('zh')?'zh-CN':'ja';
+ return {...NUMBER_LIST_COPY[key],...NUMBER_LIST_RECOVERY_COPY[key]};
 }
 function stopNumberList(){
  numberListGeneration++;
  if(numberListTimer){clearTimeout(numberListTimer);numberListTimer=0}
  if(numberListAbort){numberListAbort.abort();numberListAbort=null}
- numberListBusy=false;
+ numberListBusy=false;numberListRetryDelay=NUMBER_LIST_REFRESH_MS;numberListFailures=0;
 }
 function numberListReset(){
  const rows=$('csNumberListGroups');if(rows)rows.replaceChildren();
@@ -600,10 +614,16 @@ function renderNumberList(data){
 function scheduleNumberList(gen){
  if(numberListTimer){clearTimeout(numberListTimer);numberListTimer=0}
  if(gen!==numberListGeneration||!$('csNumberList')||document.hidden)return;
- numberListTimer=setTimeout(()=>{numberListTimer=0;void refreshNumberList()},NUMBER_LIST_REFRESH_MS);
+ numberListTimer=setTimeout(()=>{numberListTimer=0;void refreshNumberList()},Math.max(numberListRetryDelay,numberListRateUntil-Date.now()));
 }
 async function refreshNumberList(){
  const panel=$('csNumberList');if(!panel||numberListBusy||document.hidden)return;
+ if(Date.now()<numberListRateUntil){
+  const notice=$('csNumberListNotice'),button=$('csNumberListRefresh');
+  if(notice){notice.hidden=false;notice.textContent=numberListLabels().limited}
+  if(button)button.disabled=true;
+  scheduleNumberList(numberListGeneration);return;
+ }
  const gen=numberListGeneration;
  numberListBusy=true;
  if(numberListTimer){clearTimeout(numberListTimer);numberListTimer=0}
@@ -614,28 +634,39 @@ async function refreshNumberList(){
  if($('csNumberListTime'))$('csNumberListTime').textContent='—';
  const ctrl=new AbortController();numberListAbort=ctrl;
  const timeout=setTimeout(()=>ctrl.abort(),NUMBER_LIST_TIMEOUT_MS);
+ const slow=setTimeout(()=>{
+  if(gen===numberListGeneration&&notice&&!document.hidden){
+   notice.textContent=labels.slow;
+  }
+ },NUMBER_LIST_SLOW_MS);
+ let retryAfter=0;
  try{
   if(!backendReady())throw Error('NO_BACKEND');
   const url=new URL(E.backendUrl);url.searchParams.set('action','boardStatus');url.searchParams.set('_',String(Date.now()));
   const response=await fetch(url,{method:'GET',cache:'no-store',credentials:'omit',signal:ctrl.signal});
-  if(!response.ok)throw Error('BOARD_HTTP_'+response.status);
+  if(!response.ok){if(response.status===429){const raw=response.headers.get('Retry-After')||'',ms=/^\d+$/.test(raw)?Number(raw)*1000:Date.parse(raw)-Date.now();retryAfter=Math.max(90000,Math.min(300000,Number.isFinite(ms)?ms:0))}throw Error('BOARD_HTTP_'+response.status)}
   const data=await response.json();
   const at=Date.parse(String(data?.fetchedAt||''));
   const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(p=>[p.type,p.value]));
   const today=parts.year+'-'+parts.month+'-'+parts.day;
-  if(data?.ok!==true||data.stale===true||data.isClosed===true||!Array.isArray(data.slots)||String(data.businessDate||'')!==today||!Number.isFinite(at)||Math.abs(Date.now()-at)>60000)throw Error('BOARD_NOT_VERIFIED');
+  if(data?.ok!==true||data.stale===true||!Array.isArray(data.slots)||data.slots.some(s=>!Array.isArray(s?.rows))||String(data.businessDate||'')!==today||!Number.isFinite(at)||Math.abs(Date.now()-at)>60000)throw Error('BOARD_NOT_VERIFIED');
   if(gen!==numberListGeneration||!$('csNumberList'))return;
-  renderNumberList(data);
+  // Closed day is a verified empty board, not a transport error. Never show
+  // any anomalous rows returned for a closed day.
+  renderNumberList(data.isClosed===true?{...data,slots:[]}:data);
+  numberListRetryDelay=NUMBER_LIST_REFRESH_MS;numberListFailures=0;
  }catch(e){
   if(gen!==numberListGeneration||!$('csNumberList'))return;
   if(groups)groups.replaceChildren();
-  if(notice){notice.hidden=false;notice.textContent=String(e?.message||'')==='BOARD_NOT_VERIFIED'?labels.stale:labels.failed}
+  if(notice){notice.hidden=false;notice.textContent=retryAfter?labels.limited:(String(e?.message||'')==='BOARD_NOT_VERIFIED'?labels.stale:labels.failed)+' '+labels.retry}
+  if(retryAfter)numberListRateUntil=Date.now()+retryAfter;
+  numberListRetryDelay=retryAfter||Math.min(45000,8000*2**Math.min(3,numberListFailures++));
  }finally{
-  clearTimeout(timeout);
+  clearTimeout(timeout);clearTimeout(slow);
   if(numberListAbort===ctrl)numberListAbort=null;
   if(gen===numberListGeneration){
    numberListBusy=false;
-   if(button){button.disabled=false;button.textContent=numberListLabels().refresh}
+   if(button){button.disabled=Date.now()<numberListRateUntil;button.textContent=numberListLabels().refresh}
    notice?.classList.remove('is-checking');
    scheduleNumberList(gen);
   }
