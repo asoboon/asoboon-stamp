@@ -5931,3 +5931,13 @@ test('Bingo public test displays a no-prize test and no code',async({page})=>{
   await expect(page.locator('#reviewSecret')).toBeHidden();
   await expect(page.locator('#operatorSecret')).toBeHidden();
 });
+
+test('Bingo temporary staff link signs in once with no manual code and removes its fragment',async({page})=>{
+ const origin='https://asoboon-bingo-v3-production.asoboon425.workers.dev';const grant='A'.repeat(43);let submitted=null;
+ await page.route(origin+'/**',async r=>{const path=new URL(r.request().url()).pathname;if(path==='/host')return r.fulfill({status:200,contentType:'text/html',body:fs.readFileSync('miniapp-v2/bingo-worker/public/index.html','utf8')});if(path==='/api/calendar')return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({day:'2026-12-25',rounds:1,review:true,publicTest:true})});if(path.endsWith('/operator-session')){submitted=r.request().postDataJSON();return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,role:'host',token:'mock-token',expiresAt:Date.now()+60000})})}return r.fulfill({status:503,contentType:'application/json',body:'{}'})});
+ await page.route('https://static.line-scdn.net/**',r=>r.fulfill({status:200,contentType:'application/javascript',body:''}));
+ await page.goto(origin+'/host#staff='+grant);
+ await expect.poll(()=>submitted).toEqual({grant});
+ await expect(page.locator('#authBox')).toBeHidden();
+ expect(new URL(page.url()).hash).toBe('');
+});
