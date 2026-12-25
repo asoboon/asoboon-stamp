@@ -2095,6 +2095,7 @@ ${hubRow('駐車場・アクセス','行き方・駐車場','parking','','P')}
 ${hubRow('ご利用案内へ戻る','案内トップ','guide','','‹')}
 </div></section>`}
 function playPage(){return `<section class="page-card cm-hub" aria-label="あそび"><header class="cm-hub-head"><span class="cm-hub-eyebrow">ASOBooN PLAY</span><h1>あそび</h1><p>館内でも、待ち時間でも。遊びたいものを選んでね。</p></header><div class="cm-hub-list" aria-label="あそびの各項目">
+<a class="cm-hub-row" href="${esc(siteHref('miniapp-v2/production/bingo/'))}" data-external="1" aria-label="ビンゴ"><span class="cm-hub-icon" aria-hidden="true">🎱</span><span class="cm-hub-label"><strong>ビンゴ</strong><small>開催中のビンゴ大会に参加しよう</small></span><span class="cm-hub-chevron" aria-hidden="true">›</span></a>
 ${hubLink('ASOQUEST スタンプラリー','館内のQRから車のパーツを集めよう','miniapp-v2/production/asoquest/','★')}
 ${hubLink('ブーンRUN','障害物をよけて走ろう','boonrun/','▶')}
 ${hubLink('ブーンジャンプ','3タップで飛距離勝負','boonjump/','▶')}
