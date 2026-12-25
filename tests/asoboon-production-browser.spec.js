@@ -5893,3 +5893,30 @@ test('HOME does not leave a fresh crowd cache stuck in an unverified public boar
  await expect(page.locator('#v38Slots')).not.toContainText('最新の受付枠を確認できませんでした');
  expect(reads).toBe(1);
 });
+
+
+test('Bingo public menu has no review code and waits safely for official games',async({page})=>{
+  let sessions=0;
+  await page.route('https://static.line-scdn.net/**',r=>r.fulfill({status:200,contentType:'application/javascript',body:''}));
+  await page.route('https://asoboon-bingo-v3-production.asoboon425.workers.dev/**',r=>{
+    if(r.request().url().endsWith('/api/calendar'))return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({day:'2026-12-25',rounds:2,review:true})});
+    sessions++;return r.fulfill({status:403,body:'{}'});
+  });
+  await page.goto(BASE+'bingo/');
+  await expect(page.locator('#statusLine')).toContainText('開催準備中');
+  await expect(page.locator('#reviewSecret')).toBeHidden();
+  await expect(page.locator('#operatorSecret')).toBeHidden();
+  await expect(page.locator('#enter')).toBeDisabled();
+  await expect(page.locator('#resync')).toBeDisabled();
+  expect(sessions).toBe(0);
+});
+
+test('Bingo official mode opens participation without a review code',async({page})=>{
+  await page.route('https://static.line-scdn.net/**',r=>r.fulfill({status:200,contentType:'application/javascript',body:''}));
+  await page.route('https://asoboon-bingo-v3-production.asoboon425.workers.dev/**',r=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({day:'2026-12-25',rounds:3,review:false})}));
+  await page.goto(BASE+'bingo/');
+  await expect(page.locator('#enter')).toBeEnabled();
+  await expect(page.locator('#reviewSecret')).toBeHidden();
+  await expect(page.locator('#operatorSecret')).toBeHidden();
+  await expect(page.locator('#rounds button')).toHaveCount(3);
+});
