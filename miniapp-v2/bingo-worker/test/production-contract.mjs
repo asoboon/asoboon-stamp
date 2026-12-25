@@ -74,6 +74,15 @@ try{
  assert.equal((await api('snapshot',{token:pubTest,method:'GET'})).data.player,null);
  await api('enter',{token:pubTest,body:{}});
  await api('lease',{token:pubTest,body:{},expected:403});
+ await api('host-link',{token:pubTest,body:{},expected:403});
+ const testHost=(await api('operator-session',{origin:OP,body:{secret:HOST}})).data.token;
+ const grant=(await api('host-link',{origin:OP,token:testHost,body:{}})).data.grant;assert(/^[A-Za-z0-9_-]{43}$/.test(grant));
+ await api('operator-session',{body:{grant},expected:403});
+ await api('monitor-session',{origin:OP,body:{grant},expected:401});
+ const linkHost=(await api('operator-session',{origin:OP,body:{grant}})).data;assert.equal(linkHost.role,'host');
+ await api('operator-session',{origin:OP,body:{grant},expected:401});
+ assert.equal((await api('snapshot',{origin:OP,method:'GET',token:linkHost.token})).data.phase,'waiting');
+ pass('public test one-time host link: role and Origin bounded, no replay, no staff code entry');
  await mf.setOptions({...cfg,bindings:{...cfg.bindings,LIVE_ENABLED:'false',REVIEW_ENABLED:'true',REVIEW_ACCESS_SECRET:rs,PUBLIC_TEST_UNTIL:new Date(Date.now()-1000).toISOString()}});
  await api('snapshot',{token:pubTest,method:'GET',expected:401});await api('session',{body:{idToken:goodToken},expected:403});
  pass('time-bounded public test needs legitimate LINE token, no code, one round, separate state and automatic cutoff');

@@ -33,6 +33,7 @@ export class Game{
  guard(a,x){const l=JSON.parse(this.meta('lease'));if(a.role!=='host'||!l||l.sid!==a.sid||l.until<=Date.now()||x.fence!==l.fence)error(409,'host_lease')}
  recordBudget(){const n=Number(this.get("SELECT v FROM counters WHERE k='http'")?.v||0);if(n>=Number(this.env.GAME_HTTP_CAP||3500))error(429,'game_budget');this.count('http')}
  async fetch(r){const u=new URL(r.url),id=r.headers.get('x-bingo-game'),action=u.pathname.split('/').at(-1);let a;try{
+ if(action==='consume-host-link'){if(r.method!=='POST')error(405,'method');const v=await r.json();if(typeof v.grant!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(v.grant))error(401,'auth');const hash=await ticketHash(v.grant);this.ctx.storage.transactionSync(()=>{const t=this.get('SELECT origin,expires_at FROM ws_tickets WHERE hash=?',hash);if(!t||t.origin!=='host-link'||t.expires_at<=Date.now())error(401,'auth');this.run('DELETE FROM ws_tickets WHERE hash=?',hash)});await this.ctx.storage.sync();return reply({ok:true})}
  if(action==='session-budget'){if(r.method!=='POST')error(405,'method');const n=Number(this.get("SELECT v FROM counters WHERE k='auth_requests'")?.v||0);if(n>=600)error(429,'auth_budget');this.count('auth_requests');return reply({ok:true})}
  if(action==='ws'){
   const raw=r.headers.get('x-bingo-ticket')||'',origin=r.headers.get('x-bingo-origin');if(!/^[A-Za-z0-9_-]{43}$/.test(raw)||!origin)error(401,'ticket');
@@ -41,6 +42,7 @@ export class Game{
  }else a=JSON.parse(r.headers.get('x-bingo-auth')||'null');
  if(!a?.sid||a.exp<=Date.now())error(401,'auth');if(action==='phasecheck')return reply({phase:this.meta('phase')});if(action==='metrics'){if(a.role!=='host'||this.env.MODE!=='LAB')error(403,'role');return reply({counters:Object.fromEntries(this.all('SELECT k,v FROM counters').map(x=>[x.k,x.v])),players:Number(this.get('SELECT count(*) AS n FROM players').n),events:Number(this.get('SELECT count(*) AS n FROM events').n),sql_instance:{...this.measure,database_bytes:this.sql.databaseSize,instance_id:this.instanceId}})}
  this.recordBudget();
+ if(action==='host-link'){if(r.method!=='POST'||a.role!=='host')error(403,'role');const token=ticketValue(),hash=await ticketHash(token),end=Math.min(Date.now()+600000,a.exp);this.ctx.storage.transactionSync(()=>{this.run('DELETE FROM ws_tickets WHERE expires_at<=?',Date.now());this.run('INSERT INTO ws_tickets(hash,auth,origin,expires_at) VALUES(?,?,?,?)',hash,'{}','host-link',end)});await this.ctx.storage.sync();return reply({grant:token,expiresAt:end})}
  if(action==='ticket'){if(r.method!=='POST')error(405,'method');const origin=r.headers.get('x-bingo-origin');if(!origin||origin!==a.origin)error(403,'origin');const token=ticketValue(),hash=await ticketHash(token),end=Math.min(Date.now()+30000,a.exp);if(end<=Date.now())error(401,'session');
  this.ctx.storage.transactionSync(()=>{this.run('DELETE FROM ws_tickets WHERE expires_at<=?',Date.now());this.run('INSERT INTO ws_tickets(hash,auth,origin,expires_at) VALUES(?,?,?,?)',hash,JSON.stringify(a),origin,end);this.count('tickets')});await this.ctx.storage.sync();return reply({ticket:token,expiresAt:end})}
  if(action==='ws'){
