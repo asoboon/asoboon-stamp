@@ -149,6 +149,6 @@ for(const [jp,values] of Object.entries({
 
 // BINGO entry: route-only; no request is made until the visitor selects it.
 Object.assign(window.ASOBOON_I18N_DICTIONARY,{
- 'ビンゴ':{'en':'Bingo','zh-CN':'宾果','vi':'Bingo','ne':'बिङ्गो','ko':'빙고','kmr':'Bîngo'},
+ 'アソブーンビンゴ':{'en':'ASOBooN Bingo','zh-CN':'ASOBooN 宾果','vi':'ASOBooN Bingo','ne':'ASOBooN बिङ्गो','ko':'ASOBooN 빙고','kmr':'ASOBooN Bîngo'},
  '開催中のビンゴ大会に参加しよう':{'en':'Join the current bingo event','zh-CN':'参加正在举行的宾果活动','vi':'Tham gia sự kiện Bingo đang diễn ra','ne':'चलिरहेको बिङ्गो खेलमा सहभागी हुनुहोस्','ko':'진행 중인 빙고 행사에 참여하세요','kmr':'Tevlî çalakiya bîngoyê ya heyî bibin'}
 });

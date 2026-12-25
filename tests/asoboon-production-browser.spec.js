@@ -170,7 +170,7 @@ test('Production PLAY lists Bingo first and retains all five existing links',asy
  await expect(page.locator('.cm-hub h1')).toHaveText('あそび');
  const cards=page.locator('.cm-hub-list a.cm-hub-row');
  await expect(cards).toHaveCount(6);
- await expect(cards.first()).toContainText('ビンゴ');
+ await expect(cards.first()).toContainText('アソブーンビンゴ');
  await expect(cards.first()).toHaveAttribute('href','https://asoboon.github.io/asoboon-stamp/miniapp-v2/production/bingo/');
  await expect(cards.first()).not.toHaveAttribute('target','_blank');
  await expect(cards.nth(1)).toContainText('ASOQUEST スタンプラリー');
