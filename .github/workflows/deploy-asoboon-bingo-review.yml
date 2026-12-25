@@ -1,7 +1,7 @@
 name: deploy-asoboon-bingo-review
 on:
   push:
-    branches: [feat/bingo-v3-play-menu-20261225]
+    branches: [feat/bingo-public-test-20261225]
     paths: ['miniapp-v2/bingo-worker/**', '.github/workflows/deploy-asoboon-bingo-review.yml']
   workflow_dispatch:
 permissions:
@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   review-only:
-    if: github.ref == 'refs/heads/feat/bingo-v3-play-menu-20261225'
+    if: github.ref == 'refs/heads/feat/bingo-public-test-20261225'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     defaults:
@@ -50,15 +50,15 @@ jobs:
           NODE
           trap 'rm -f "$RUNNER_TEMP/bingo-review.json"' EXIT
           npx --yes wrangler@4.176.0 deploy --dry-run --config wrangler.jsonc
-          npx --yes wrangler@4.176.0 deploy --config wrangler.jsonc --var LIVE_ENABLED:false --var REVIEW_ENABLED:true --var 'CALENDAR_JSON:{"2026-12-25":"special"}' --secrets-file "$RUNNER_TEMP/bingo-review.json"
+          npx --yes wrangler@4.176.0 deploy --config wrangler.jsonc --var LIVE_ENABLED:false --var REVIEW_ENABLED:true --var PUBLIC_TEST_UNTIL:2026-12-25T10:00:00Z --var 'CALENDAR_JSON:{"2026-12-25":"special"}' --secrets-file "$RUNNER_TEMP/bingo-review.json"
       - name: Verify dark review endpoint and denial without authentication
         run: |
           set -euo pipefail
           url=https://asoboon-bingo-v3-production.asoboon425.workers.dev
-          curl -fsS --retry 4 --retry-all-errors "$url/health" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{let j=JSON.parse(s);if(j.live!==false||j.review!==true||j.service!=="asoboon-bingo")process.exit(1);console.log("review-only health ok")})'
-          curl -fsS -H 'Origin: https://asoboon.github.io' "$url/api/calendar" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{let j=JSON.parse(s);if(j.review!==true)process.exit(1);console.log("review calendar ok")})'
+          curl -fsS --retry 4 --retry-all-errors "$url/health" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{let j=JSON.parse(s);if(j.live!==false||j.review!==true||j.publicTest!==true||j.service!=="asoboon-bingo")process.exit(1);console.log("review-only health ok")})'
+          curl -fsS -H 'Origin: https://asoboon.github.io' "$url/api/calendar" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{let j=JSON.parse(s);if(j.review!==true||j.publicTest!==true||j.rounds!==1)process.exit(1);console.log("review calendar ok")})'
           code=$(curl -sS -o /dev/null -w '%{http_code}' -H 'Origin: https://asoboon.github.io' -H 'Content-Type: application/json' -d '{"idToken":"not-a-real-test-id-token-long-enough"}' "$url/api/2026-12-25-1/session")
-          test "$code" = 403
+          test "$code" = 401
 
           for page in host wall; do
             rc=$(curl -sS --retry 3 -o /tmp/bingo-$page.html -w '%{http_code}' "$url/$page")

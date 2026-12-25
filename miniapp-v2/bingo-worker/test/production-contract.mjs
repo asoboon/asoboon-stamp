@@ -59,5 +59,17 @@ try{
  const rP=(await api('session',{body:{idToken:goodToken,reviewSecret:rs}})).data.token;
  assert.equal((await api('snapshot',{token:rP,method:'GET'})).data.player,null);
  pass('dark review requires secret plus real-token contract; live session rejected; review separate namespace empty');
+ await mf.setOptions({...cfg,bindings:{...cfg.bindings,LIVE_ENABLED:'false',REVIEW_ENABLED:'true',REVIEW_ACCESS_SECRET:rs,PUBLIC_TEST_UNTIL:new Date(Date.now()+3600000).toISOString()}});
+ const pcCalendar=(await api('calendar',{method:'GET',path:'/api/calendar'})).data;assert.equal(pcCalendar.publicTest,true);assert.equal(pcCalendar.rounds,1);
+ await api('session',{body:{idToken:'fake-invalid-id-token-long-enough'},expected:401});
+ await api('session',{body:{idToken:goodToken},path:'/api/'+day+'-2/session',expected:409});
+ await api('snapshot',{token:rP,method:'GET',expected:401});
+ const pubTest=(await api('session',{body:{idToken:goodToken}})).data.token;
+ assert.equal((await api('snapshot',{token:pubTest,method:'GET'})).data.player,null);
+ await api('enter',{token:pubTest,body:{}});
+ await api('lease',{token:pubTest,body:{},expected:403});
+ await mf.setOptions({...cfg,bindings:{...cfg.bindings,LIVE_ENABLED:'false',REVIEW_ENABLED:'true',REVIEW_ACCESS_SECRET:rs,PUBLIC_TEST_UNTIL:new Date(Date.now()-1000).toISOString()}});
+ await api('snapshot',{token:pubTest,method:'GET',expected:401});await api('session',{body:{idToken:goodToken},expected:403});
+ pass('time-bounded public test needs legitimate LINE token, no code, one round, separate state and automatic cutoff');
  console.log(JSON.stringify({all_passed:true,checks:results,api_calls:pc,line_verification:'MOCK ONLY (external network disabled)',production_changes:0}));
 }finally{await mf.dispose()}

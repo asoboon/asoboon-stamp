@@ -5920,3 +5920,14 @@ test('Bingo official mode opens participation without a review code',async({page
   await expect(page.locator('#operatorSecret')).toBeHidden();
   await expect(page.locator('#rounds button')).toHaveCount(3);
 });
+
+
+test('Bingo public test displays a no-prize test and no code',async({page})=>{
+  await page.route('https://static.line-scdn.net/**',r=>r.fulfill({status:200,contentType:'application/javascript',body:''}));
+  await page.route('https://asoboon-bingo-v3-production.asoboon425.workers.dev/**',r=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({day:'2026-12-25',rounds:1,review:true,publicTest:true})}));
+  await page.goto(BASE+'bingo/');
+  await expect(page.locator('#enter')).toBeEnabled();
+  await expect(page.locator('#reviewAccess')).toContainText('景品はありません');
+  await expect(page.locator('#reviewSecret')).toBeHidden();
+  await expect(page.locator('#operatorSecret')).toBeHidden();
+});
