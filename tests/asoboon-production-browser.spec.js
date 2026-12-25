@@ -162,15 +162,19 @@ for(const width of [320,375,390,430,768]){
  });
 }
 
-test('Production play content lives only in the bottom PLAY tab and retains its four links',async({page})=>{
+test('Production PLAY lists Bingo first and retains all five existing links',async({page})=>{
  await installProduction(page);
  await page.goto(BASE,{waitUntil:'domcontentloaded'});
  await expect(page.locator('.v38-play,.v38-play-card,#v59PlayFold')).toHaveCount(0);
  await page.locator('.cm-nav-tab[data-v7-view="play"]').click();
  await expect(page.locator('.cm-hub h1')).toHaveText('あそび');
  const cards=page.locator('.cm-hub-list a.cm-hub-row');
- await expect(cards).toHaveCount(5);
- for(const label of ['ASOQUEST スタンプラリー','BOON パズル','ブーンジャンプ','ブーンRUN','おみくじ']){
+ await expect(cards).toHaveCount(6);
+ await expect(cards.first()).toContainText('アソブーンビンゴ');
+ await expect(cards.first()).toHaveAttribute('href','https://asoboon.github.io/asoboon-stamp/miniapp-v2/production/bingo/');
+ await expect(cards.first()).not.toHaveAttribute('target','_blank');
+ await expect(cards.nth(1)).toContainText('ASOQUEST スタンプラリー');
+ for(const label of ['ビンゴ','ASOQUEST スタンプラリー','BOON パズル','ブーンジャンプ','ブーンRUN','おみくじ']){
   await expect(cards.filter({hasText:label})).toHaveAttribute('data-external','1');
  }
  await expect(cards.filter({hasText:'ASOQUEST スタンプラリー'})).toHaveAttribute('href',/asoquest\//);
@@ -1220,8 +1224,11 @@ test('AirWAIT text link opens the configured WEB reception externally on user ta
     status:200,contentType:'text/html;charset=utf-8',body:'<!doctype html><html><title>AirWAIT mock</title><body>WEB reception</body></html>'
   }));
   await page.goto(BASE,{waitUntil:'domcontentloaded'});
-  const link=page.locator('#v38Slots a[href*="airwait.jp"]').first();
+  // The final customer-facing board replaces and hides the source crowd list.
+  // Click the actual rendered action, not a transient or hidden source anchor.
+  const link=page.locator('#v613Board a[href*="airwait.jp"]').first();
   await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute('href','https://airwait.jp/WCSP/storeDetail?storeNo=AKR2298124918');
   const popupPromise=page.waitForEvent('popup');
   await link.click();
   const popup=await popupPromise;
@@ -5885,4 +5892,31 @@ test('HOME does not leave a fresh crowd cache stuck in an unverified public boar
  await expect(page.locator('#v615SessionBoard')).toContainText('22人',{timeout:3000});
  await expect(page.locator('#v38Slots')).not.toContainText('最新の受付枠を確認できませんでした');
  expect(reads).toBe(1);
+});
+
+
+test('Bingo public menu has no review code and waits safely for official games',async({page})=>{
+  let sessions=0;
+  await page.route('https://static.line-scdn.net/**',r=>r.fulfill({status:200,contentType:'application/javascript',body:''}));
+  await page.route('https://asoboon-bingo-v3-production.asoboon425.workers.dev/**',r=>{
+    if(r.request().url().endsWith('/api/calendar'))return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({day:'2026-12-25',rounds:2,review:true})});
+    sessions++;return r.fulfill({status:403,body:'{}'});
+  });
+  await page.goto(BASE+'bingo/');
+  await expect(page.locator('#statusLine')).toContainText('開催準備中');
+  await expect(page.locator('#reviewSecret')).toBeHidden();
+  await expect(page.locator('#operatorSecret')).toBeHidden();
+  await expect(page.locator('#enter')).toBeDisabled();
+  await expect(page.locator('#resync')).toBeDisabled();
+  expect(sessions).toBe(0);
+});
+
+test('Bingo official mode opens participation without a review code',async({page})=>{
+  await page.route('https://static.line-scdn.net/**',r=>r.fulfill({status:200,contentType:'application/javascript',body:''}));
+  await page.route('https://asoboon-bingo-v3-production.asoboon425.workers.dev/**',r=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({day:'2026-12-25',rounds:3,review:false})}));
+  await page.goto(BASE+'bingo/');
+  await expect(page.locator('#enter')).toBeEnabled();
+  await expect(page.locator('#reviewSecret')).toBeHidden();
+  await expect(page.locator('#operatorSecret')).toBeHidden();
+  await expect(page.locator('#rounds button')).toHaveCount(3);
 });
