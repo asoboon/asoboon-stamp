@@ -5941,3 +5941,37 @@ test('Bingo temporary staff link signs in once with no manual code and removes i
  await expect(page.locator('#authBox')).toBeHidden();
  expect(new URL(page.url()).hash).toBe('');
 });
+
+test('Bingo touch guidance distinguishes eligible and punched cells without new requests', async ({page}) => {
+ const origin='https://asoboon-bingo-v3-production.asoboon425.workers.dev';
+ const card=[1,16,31,46,61,2,17,32,47,62,3,18,0,48,63,4,19,34,49,64,5,20,35,50,65];
+ const g={id:'2026-12-25-1',phase:'active',seq:3,h:[1,16],player:{card,marks:[0]}};
+ let calls=0;let ws;
+ await page.setViewportSize({width:375,height:667});
+ await page.route('https://static.line-scdn.net/**',r=>r.fulfill({status:200,contentType:'application/javascript',body:'window.liff={init:async()=>{},isLoggedIn:()=>true,getIDToken:()=>"mock"};'}));
+ await page.route(origin+'/**',r=>{
+   const url=r.request().url();calls++;
+   const data=url.endsWith('/api/calendar')?{day:'2026-12-25',rounds:1,review:false}:url.endsWith('/session')?{ok:true,role:'player',token:'mock',expiresAt:Date.now()+600000}:url.endsWith('/ticket')?{ticket:'mock'}:g;
+   return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(data)});
+ });
+ await page.routeWebSocket('wss://asoboon-bingo-v3-production.asoboon425.workers.dev/**',socket=>{ws=socket;socket.send(JSON.stringify({type:'snapshot',state:g}))});
+ await page.goto(BASE+'bingo/');
+ await page.locator('#enter').click();
+ await expect(page.locator('#tapGuide')).toContainText('ここをおしてね');
+ await expect(page.locator('#cardGrid .hit')).toHaveCount(2);
+ await expect(page.locator('#cardGrid button[aria-label="31"]')).toBeDisabled();
+ await expect.poll(()=>!!ws).toBe(true);
+ const baseline=calls;
+ await page.getByRole('button',{name:'1 あたり、おしてね',exact:true}).click();
+ await expect(page.locator('#cardGrid .temp')).toHaveCount(1);
+ await expect(page.locator('#tapGuide')).toContainText('16');
+ await expect(page.locator('#cardGrid .hit')).toHaveCount(1);
+ await page.getByRole('button',{name:'16 あたり、おしてね',exact:true}).click();
+ await expect(page.locator('#tapGuide')).toContainText('つぎの数字をまとう');
+ expect(calls).toBe(baseline);
+ ws.send(JSON.stringify({type:'event',seq:4,kind:'draw',data:{number:31}}));
+ await expect(page.getByRole('button',{name:'31 あたり、おしてね',exact:true})).toBeEnabled();
+ await expect(page.locator('#tapGuide')).toContainText('31');
+ expect(calls).toBe(baseline);
+ await page.screenshot({path:'/tmp/bingo-tap-guide-375.png'});
+});
