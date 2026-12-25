@@ -48,13 +48,29 @@ body.customer{background:radial-gradient(ellipse at top,#0d8ce3 0,#1556c2 42%,#1
 .claim-row.pending{border-left:5px solid #ffdc36}.claim-row.done{border-left:5px solid #28dabc}
 .claim-detail{background:#ffefb4;color:#27395f;border:2px solid #ffce34;border-radius:13px;padding:10px;margin-top:10px}
 .claim-detail p{margin:6px}.claim-detail #redeem{background:#00a88f;color:white}
+
+/* The unpunched match is the only bright, raised tile. Keep state legible without color. */
+.customer #cardGrid button{position:relative;border:2px solid #d7e5ee;overflow:visible;isolation:isolate}
+.customer #cardGrid button.hit:not(:disabled){background:#fff06a;color:#302011;border:3px solid #d22931;box-shadow:0 4px #b43721,0 0 0 2px white;animation:tap-nudge 1.1s ease-in-out 3}
+.customer #cardGrid button.hit:not(:disabled)::after{content:"おす";position:absolute;right:1px;bottom:1px;font:bold 10px system-ui;background:#b91c29;color:white;border-radius:5px;padding:1px 4px}
+@keyframes tap-nudge{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+.customer #cardGrid button.on,.customer #cardGrid button.temp{background:#173f73;color:#fff;border:3px solid #cbe7ff;box-shadow:inset 0 3px 6px #071c38;opacity:1}
+.customer #cardGrid button.temp{border-color:#80e5c8}
+.customer #cardGrid button.on::after,.customer #cardGrid button.temp::after{content:"✓";position:absolute;right:2px;bottom:1px;font-size:13px;background:#18764c;color:#fff;border-radius:50%;width:17px;height:17px;line-height:17px}
+.customer #cardGrid button.temp.punch::before{content:"";position:absolute;inset:2px;background:#fff7d1;border-radius:8px;transform-origin:top;animation:paper-fold .28s ease-in forwards;pointer-events:none}
+@keyframes paper-fold{from{transform:perspective(110px) rotateX(0deg);opacity:1}to{transform:perspective(110px) rotateX(-85deg);opacity:0}}
+#tapGuide{background:#fff8d0;color:#382411;border:2px solid #ffcf35;border-radius:12px;padding:7px 10px;margin:6px auto;font-size:16px}
+#tapGuide strong{display:inline;color:inherit;background:none;border:none;width:auto;font:inherit;line-height:inherit;margin:0;box-shadow:none}
+.customer #cardGrid button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.customer #cardGrid button.hit:not(:disabled),.customer #cardGrid button.temp.punch::before{animation:none}.customer #cardGrid button.temp.punch::before{display:none}}
+
 [hidden]{display:none!important}
 </style></head>
 <body><main><h1>★ アソブーンビンゴ ★</h1><div id=game></div><small id=statusLine aria-live=polite>開催情報を確認中</small>
 <strong id=drawDisplay aria-label="最新抽選番号">–</strong><div id=drawSummary hidden class=draw-summary aria-live=polite><span>今回の数字 <b id=latestDraw>–</b></span><span>抽選 <b id=drawCount>0</b> / 75</span></div>
 <div id=reviewAccess hidden class=panel><b>限定検収（正式開催ではありません）</b><div id=reviewPlayer><label for=reviewSecret>検収用コード</label><input id=reviewSecret type=password autocomplete=off placeholder="検収用コード"></div></div><div id=authBox hidden class=panel><label for=operatorSecret>運営用認証</label><div class=row><input id=operatorSecret type=password autocomplete=off placeholder="運営用の認証コード"><button id=authBtn>ログイン</button></div></div><div id=rounds hidden class=row></div><div id=controls hidden class=panel><div class=row><button id=lease>司会権を取得</button><button id=start>開催開始</button><button id=end>大会終了</button></div><button id=draw>次の番号を引く</button><button id=import hidden>仮履歴を照合</button><div class=claims-header><h2>当選一覧</h2><small id=claimCounts></small></div><div id=claims></div><div id=claimDetail hidden class=claim-detail aria-live=polite><p id=claimIdentity></p><p id=claimStatus></p><button id=redeem>景品交換完了</button><button id=closeClaim>閉じる</button></div></div>
 <div id=player hidden><div id=welcome class=panel><h2>ビンゴに参加しよう！</h2><p>参加ボタンを押すと、この大会のカードを受け取れます。</p><button id=enter>エントリーする</button><button id=offlineCard hidden>前回カードを仮表示</button><p class=muted>同じLINEアカウント・同じ大会なら入り直しても同じカードです。</p></div>
-<div id=cardPanel hidden><div id=prizePanel class=prize-panel aria-live=polite><b id=prize></b><p id=prizeInstruction></p><small id=prizeCode></small></div><div class=gridhead><span>B</span><span>I</span><span>N</span><span>G</span><span>O</span></div><section id=cardGrid></section><button id=mark>ビンゴを申請する</button><button id=analog>アナログ切替</button><small class=muted>黄色＝開放済み ／ ピンク＝仮開放 ／ 光った数字をタップ！</small></div></div>
+<div id=cardPanel hidden><div id=prizePanel class=prize-panel aria-live=polite><b id=prize></b><p id=prizeInstruction></p><small id=prizeCode></small></div><div class=gridhead><span>B</span><span>I</span><span>N</span><span>G</span><span>O</span></div><div id=tapGuide aria-live=polite hidden></div><section id=cardGrid aria-label="ビンゴカード"></section><button id=mark>ビンゴを申請する</button><button id=analog>アナログ切替</button><small class=muted>光っている数字をおしてね。✓ は開けたマス（正式判定はビンゴ申請）</small></div></div>
 <div id=connection><button id=resync>通信を再確認</button><p class=muted>通信断の際は会場モニターをご確認ください。正式抽選・景品はサーバー記録のみ有効です。</p></div>
 <footer aria-label="抽選履歴"></footer>
 <div id=gameSelect class=row hidden><label for=gameInput>大会ID</label><input id=gameInput size=13><button id=selectGame>切替</button></div></main>
@@ -77,7 +93,7 @@ const clear=(suffix)=>{try{localStorage.removeItem(prefix()+suffix)}catch{}};
 const fresh=()=>({id:gid,phase:'waiting',seq:0,h:[],player:null});
 let s=fresh(),q=[],branch=host?read('/branch',null):null;
 let online=false,manual=false,busy=false,notice='',socket=null,token='',expiresAt=0,backoff=0,retry=null,syncing=false,stopped=false,lease=null,connecting=false,snapshotReady=false,offlinePreview=false,epoch=0;
-let liffInit=null,selectedWho=null;
+let liffInit=null,selectedWho=null,firstTapDone=false,lastPunched=null;
 const api=()=>API_ORIGIN+'/api/'+encodeURIComponent(gid)+'/';
 const phaseName=p=>({waiting:'開催待ち',active:'開催中',ended:'大会終了'}[p]||'開催待ち');
 const lines=[[0,6],[4,4],...[0,1,2,3,4].flatMap(i=>[[i,5],[5*i,1]])];
@@ -107,13 +123,15 @@ function paint(){
  const p=s.player,card=p?.card,marks=p?.marks||[0];$('#welcome').hidden=Boolean(card);$('#enter').disabled=busy||!selectable()||s.phase==='ended';$('#offlineCard').hidden=Boolean(card)||!read('/card',null);$('#cardPanel').hidden=!card;if(!card)return;
  const ownMarks=[...new Set([...marks,...q,0])],official=!offlinePreview&&['未引換','引換済'].includes(p.prize);
  const formal=official&&p.prize==='未引換',redeemed=official&&p.prize==='引換済';
+ const available=s.phase==='ended'?[]:card.filter(n=>n!==0&&history.includes(n)&&!ownMarks.includes(n));
+ const guide=$('#tapGuide');guide.hidden=official||offlinePreview||s.phase==='ended';guide.textContent=available.length?(!firstTapDone?'👆 あった！ ここをおしてね：'+available.join('・'):'👆 おせる数字：'+available.join('・')):'つぎの数字をまとう！';
  $('#prizePanel').className='prize-panel'+(formal?' winner':redeemed?' redeemed':'');
- $('#prize').textContent=formal?(calendar?.publicTest?'テストビンゴ達成！':'ビンゴ達成！'):redeemed?(calendar?.publicTest?'引換テスト完了':'景品交換済み'):offlinePreview?'前回カード（仮表示）':win(card,ownMarks)?'仮ビンゴ！':'光った数字をタップ！';
+ $('#prize').textContent=formal?(calendar?.publicTest?'テストビンゴ達成！':'ビンゴ達成！'):redeemed?(calendar?.publicTest?'引換テスト完了':'景品交換済み'):offlinePreview?'前回カード（仮表示）':win(card,ownMarks)?'仮ビンゴ！':available.length?'あたり！':'ビンゴをたのしもう！';
  $('#prizeInstruction').textContent=formal?(online&&snapshotReady?(calendar?.publicTest?'スタッフと引換動作を確認してね（景品なし）':'スタッフにこの画面を見せてね'):'最終確認：正式当選。スタッフがサーバーで確認します'):redeemed?'景品の交換が完了しました。ご参加ありがとう！':win(card,ownMarks)?'ビンゴを申請して正式判定を受けてね':'そろったらビンゴを申請してね';
  $('#prizeCode').textContent=!offlinePreview&&p.who?'確認ID：'+String(p.who).slice(0,10):'';
 
  $('#mark').disabled=busy||!online||!snapshotReady||offlinePreview||s.phase!=='active'||!win(card,ownMarks)||official;$('#analog').textContent=manual?'オンライン表示へ':'アナログ切替';
- $('#cardGrid').replaceChildren(...card.map(n=>{const b=document.createElement('button');b.textContent=n||'★';b.className=marks.includes(n)||n===0?'on':q.includes(n)?'temp':history.includes(n)?'hit':'';b.disabled=n===0||marks.includes(n)||s.phase==='ended'||!(manual||!online||history.includes(n));b.onclick=()=>{q=q.includes(n)?q.filter(i=>i!==n):[...q,n];if(!offlinePreview)save('/marks',q);paint()};return b}));
+ $('#cardGrid').replaceChildren(...card.map(n=>{const b=document.createElement('button');b.textContent=n||'★';b.className=marks.includes(n)||n===0?'on':q.includes(n)?'temp':history.includes(n)?'hit':'';b.disabled=n===0||marks.includes(n)||s.phase==='ended'||!(manual||!online||history.includes(n));if(n===0)b.setAttribute('aria-label','フリー');else if(marks.includes(n))b.setAttribute('aria-label',n+' 開放済み');else if(q.includes(n))b.setAttribute('aria-label',n+' 仮開放済み');else if(history.includes(n))b.setAttribute('aria-label',n+' あたり、おしてね');else b.setAttribute('aria-label',String(n));if(q.includes(n)&&lastPunched===n)b.classList.add('punch');b.onclick=()=>{const opening=!q.includes(n);if(opening&&history.includes(n)){firstTapDone=true;lastPunched=n}else lastPunched=null;q=q.includes(n)?q.filter(i=>i!==n):[...q,n];if(!offlinePreview)save('/marks',q);paint();lastPunched=null};return b}));
 }
 function describe(status){return status===401?'認証し直してください':status===409?'競合／開催状況・司会権を再確認してください':status===403?'権限を確認してください':status===429?'通信上限です。会場モニターを利用してください':'通信エラー '+status}
 async function http(action,body,method='POST',anonymous=false){
