@@ -1,7 +1,7 @@
 name: deploy-asoboon-bingo-review
 on:
   push:
-    branches: [feat/bingo-public-test-20261225]
+    branches: [feat/bingo-host-handoff-20261225]
     paths: ['miniapp-v2/bingo-worker/**', '.github/workflows/deploy-asoboon-bingo-review.yml']
   workflow_dispatch:
 permissions:
@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   review-only:
-    if: github.ref == 'refs/heads/feat/bingo-public-test-20261225'
+    if: github.ref == 'refs/heads/feat/bingo-host-handoff-20261225'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     defaults:

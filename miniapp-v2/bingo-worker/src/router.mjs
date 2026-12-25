@@ -33,7 +33,7 @@ export default {async fetch(r,env){const u=new URL(r.url),origin=r.headers.get('
  if((!live&&!review)||!env.SESSION_SECRET||env.SESSION_SECRET.length<32)return answer({error:'bingo_disabled'},503)
  const isPublic=origin===pub,isOperator=sameOrigin(r,u,op);if(!isPublic&&!isOperator)return answer({error:'origin'},403);
  if(u.pathname==='/api/calendar'&&r.method==='GET'){const day=dateNow();return answer({day,rounds:publicTest?Math.min(1,rounds(day,env)):rounds(day,env),lab:false,review,publicTest})}
- const m=u.pathname.match(/^\/api\/(\d{4}-\d{2}-\d{2})-([1-3])\/(session|operator-session|monitor-session|ticket|enter|host|start|draw|end|import|claim|mark|lease|snapshot|ws)$/);if(!m)return answer({error:'not_found'},404)
+ const m=u.pathname.match(/^\/api\/(\d{4}-\d{2}-\d{2})-([1-3])\/(session|operator-session|monitor-session|ticket|enter|host|start|draw|end|import|claim|mark|lease|release|snapshot|ws)$/);if(!m)return answer({error:'not_found'},404)
  const day=m[1],round=Number(m[2]),game=day+'-'+round,action=m[3],today=dateNow();
  if(day>today||day===today&&round>(publicTest?Math.min(1,rounds(day,env)):rounds(day,env))||!Number.isFinite(Date.parse(day+'T00:00:00Z'))||new Date(day+'T00:00:00Z').toISOString().slice(0,10)!==day)return answer({error:'calendar_closed'},409);
  if(review&&day!==today)return answer({error:'calendar_closed'},409);

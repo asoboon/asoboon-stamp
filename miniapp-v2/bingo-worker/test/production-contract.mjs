@@ -52,6 +52,12 @@ try{
  await api('claim',{origin:OP,token:hRe,body:{...redeem,commandId:crypto.randomUUID()},expected:409});
  await new Promise(r=>setTimeout(r,150));assert(msgs.some(x=>x.type==='snapshot'&&x.state.player?.prize==='未引換'));assert(msgs.some(x=>x.type==='snapshot'&&x.state.player?.prize==='引換済'));assert.equal((await api('snapshot',{method:'GET',token:p2})).data.player.prize,'引換済');
  ws.close(1000,'test');pass('formal server winner appears in host inventory; one-time redemption pushes confirmed player status and rejects repeat');
+ await api('release',{token:p2,body:{fence:hLease.fence},expected:409});
+ await api('release',{origin:OP,token:hOther,body:{fence:hLease.fence},expected:409});
+ assert.equal((await api('release',{origin:OP,token:hRe,body:{fence:hLease.fence}})).data.lease,undefined);
+ const nextLease=(await api('lease',{origin:OP,token:hOther,body:{}})).data.lease;assert(nextLease.fence!==hLease.fence);
+ await api('release',{origin:OP,token:hRe,body:{fence:hLease.fence},expected:409});
+ pass('only current authenticated host can release; another host can acquire with a fresh fence');
  const blocked=await api('session',{method:'POST',origin:PUB,body:{idToken:goodToken},expected:409,path:'/api/'+new Date(Date.now()+2*86400000).toISOString().slice(0,10)+'-1/session'});pass('future/closed date rejected');
  const rs='review-only-access-secret-not-production-32';
  await mf.setOptions({...cfg,bindings:{...cfg.bindings,LIVE_ENABLED:'false',REVIEW_ENABLED:'true',REVIEW_ACCESS_SECRET:rs}});
