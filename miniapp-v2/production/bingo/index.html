@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="ja">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>アソブーンビンゴ</title>
+<style>
+body{margin:0;background:repeating-conic-gradient(from 5deg at 50% 30%,#12388e 0 10deg,#1847a9 10deg 20deg);color:white;text-align:center;font:bold 17px system-ui;min-height:100vh}
+main{max-width:490px;margin:auto;padding:14px}h1{color:#ffdf57;text-shadow:0 4px #b32031;margin:6px;font-size:clamp(25px,6vw,40px)}
+strong{display:block;font:1000 70px system-ui;color:#fff;background:#d72043;border:6px solid gold;border-radius:100%;width:1.65em;line-height:1.65;margin:15px auto;box-shadow:0 6px #871333}
+section{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:14px auto}
+button,select,input{background:white;color:#122967;border:0;border-radius:13px;padding:11px;font:bold 17px system-ui;margin:4px;max-width:100%}button{cursor:pointer}button:disabled{opacity:.5;cursor:default}
+section button{aspect-ratio:1;padding:0;font-size:min(7vw,34px);box-shadow:0 4px #91b9ff;margin:0;width:100%;opacity:1}
+.on,#draw,#enter,#mark{background:#ffda39}section button.on:disabled{opacity:1}.temp{background:#ff98bf}.hit{animation:flash .7s infinite alternate}
+@keyframes flash{to{background:gold;box-shadow:0 0 16px yellow}}
+@media(prefers-reduced-motion:reduce){.hit{animation:none;background:#fff2a7}}
+.wall{max-width:170vh}.wall strong{font-size:min(30vh,35vw)}.wall footer{font-size:4vh}
+footer{margin:14px;overflow-wrap:anywhere}small{display:block;margin:10px}.panel{background:#081d63bb;border:1px solid #a3ceff77;border-radius:18px;padding:14px;margin:16px auto}
+#statusLine{background:#092668;border-radius:20px;padding:8px;min-height:1.3em}.row{display:flex;justify-content:center;align-items:center;flex-wrap:wrap}.muted{font-size:14px;color:#e4efff;font-weight:normal}.label{font-size:12px;background:#092668;padding:4px 9px;border-radius:9px}.gridhead{display:grid;grid-template-columns:repeat(5,1fr);color:#ffdf57;font-size:25px;font-weight:900}.warn{color:#ffe2a0}
+
+.customer main,.customer{--accent:#ffda39}
+body.customer{background:radial-gradient(ellipse at top,#0d8ce3 0,#1556c2 42%,#182b91 100%);background-attachment:fixed}
+.customer main{padding:8px 12px 16px}
+.customer h1{font-size:clamp(23px,5.7vw,29px);margin:4px 0}
+.customer #game{font-size:13px;color:#e7f7ff}
+.customer #statusLine{margin:7px 0;padding:6px;font-size:12px;background:#113a9b}
+.draw-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#ffffffed;color:#133c86;border:2px solid #7df9d8;border-radius:16px;padding:6px 12px;margin:8px auto;font-size:14px}
+.draw-summary b{font-size:25px;color:#d81f70;vertical-align:middle;margin-left:4px}
+.draw-summary span+span b{color:#0a8c7c}
+.prize-panel{border:1px solid #a8ecff88;background:#092b7e;padding:9px;border-radius:15px;margin:8px 0}
+.prize-panel b{font-size:17px}.prize-panel p{margin:3px 0;font-size:14px;color:#e9f8ff}.prize-panel small{margin:3px;font-size:13px;letter-spacing:.06em}
+.prize-panel.winner{background:linear-gradient(135deg,#ffde45,#ff9a2c);color:#55224c;border-color:#fff6ad;box-shadow:0 4px 0 #e45c39}
+.prize-panel.winner b{font-size:24px;color:#98265e}.prize-panel.winner p{color:#602044}
+.prize-panel.redeemed{background:#10cfad;color:#073f4b;border:2px solid #b1ffe8}
+.prize-panel.redeemed p{color:#073f4b}
+.customer .gridhead{font-size:22px;margin:6px 0;color:#fff}
+.customer .gridhead span{padding:3px;border-radius:9px;margin:0 3px;text-shadow:0 2px #0004;background:#f14183}.customer .gridhead span:nth-child(2){background:#06a9e0}.customer .gridhead span:nth-child(3){background:#ffbe2f;color:#613b00;text-shadow:none}.customer .gridhead span:nth-child(4){background:#01bba1}.customer .gridhead span:nth-child(5){background:#8656ef}
+.customer section{gap:5px;margin:9px auto}
+.customer section button{background:#fff;color:#14377f;box-shadow:0 3px #71b8ec;font-size:min(7vw,32px)}
+.customer section button:disabled{opacity:.75}
+.customer section button.on{background:#ffdc36;color:#532373;opacity:1;box-shadow:0 3px #ff981c}
+.customer section button.temp{background:#ff87b8;color:#5e2257;opacity:1;box-shadow:0 3px #d93584}
+.customer section button.hit{background:#a3ffdd;color:#065a60;opacity:1}
+.customer #mark{width:100%;margin:10px 0 3px;background:#ffe034;color:#4b2579;font-size:20px;}
+.customer #analog,.customer #resync{font-size:14px;padding:8px 12px}
+.customer footer{font-size:13px;margin:8px}
+.claims-header{border-top:1px solid #9dcfff55;margin:18px 0 4px;padding-top:12px}
+.claims-header h2{margin:0;font-size:18px}.claims-header small{margin:5px}
+.claim-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:7px 0;padding:9px 11px;background:#153f8c;border-radius:12px;text-align:left}
+.claim-row span{font-size:14px}.claim-row button{padding:9px;font-size:15px}
+.claim-row.pending{border-left:5px solid #ffdc36}.claim-row.done{border-left:5px solid #28dabc}
+.claim-detail{background:#ffefb4;color:#27395f;border:2px solid #ffce34;border-radius:13px;padding:10px;margin-top:10px}
+.claim-detail p{margin:6px}.claim-detail #redeem{background:#00a88f;color:white}
+[hidden]{display:none!important}
+</style></head>
+<body><main><h1>★ アソブーンビンゴ ★</h1><div id=game></div><small id=statusLine aria-live=polite>開催情報を確認中</small>
+<strong id=drawDisplay aria-label="最新抽選番号">–</strong><div id=drawSummary hidden class=draw-summary aria-live=polite><span>今回の数字 <b id=latestDraw>–</b></span><span>抽選 <b id=drawCount>0</b> / 75</span></div>
+<div id=reviewAccess hidden class=panel><b>限定検収（正式開催ではありません）</b><div id=reviewPlayer><label for=reviewSecret>検収用コード</label><input id=reviewSecret type=password autocomplete=off placeholder="検収用コード"></div></div><div id=authBox hidden class=panel><label for=operatorSecret>運営用認証</label><div class=row><input id=operatorSecret type=password autocomplete=off placeholder="運営用の認証コード"><button id=authBtn>ログイン</button></div></div><div id=rounds hidden class=row></div><div id=controls hidden class=panel><div class=row><button id=lease>司会権を取得</button><button id=start>開催開始</button><button id=end>大会終了</button></div><button id=draw>次の番号を引く</button><button id=import hidden>仮履歴を照合</button><div class=claims-header><h2>当選一覧</h2><small id=claimCounts></small></div><div id=claims></div><div id=claimDetail hidden class=claim-detail aria-live=polite><p id=claimIdentity></p><p id=claimStatus></p><button id=redeem>景品交換完了</button><button id=closeClaim>閉じる</button></div></div>
+<div id=player hidden><div id=welcome class=panel><h2>ビンゴに参加しよう！</h2><p>参加ボタンを押すと、この大会のカードを受け取れます。</p><button id=enter>エントリーする</button><button id=offlineCard hidden>前回カードを仮表示</button><p class=muted>同じLINEアカウント・同じ大会なら入り直しても同じカードです。</p></div>
+<div id=cardPanel hidden><div id=prizePanel class=prize-panel aria-live=polite><b id=prize></b><p id=prizeInstruction></p><small id=prizeCode></small></div><div class=gridhead><span>B</span><span>I</span><span>N</span><span>G</span><span>O</span></div><section id=cardGrid></section><button id=mark>ビンゴを申請する</button><button id=analog>アナログ切替</button><small class=muted>黄色＝開放済み ／ ピンク＝仮開放 ／ 光った数字をタップ！</small></div></div>
+<div id=connection><button id=resync>通信を再確認</button><p class=muted>通信断の際は会場モニターをご確認ください。正式抽選・景品はサーバー記録のみ有効です。</p></div>
+<footer aria-label="抽選履歴"></footer>
+<div id=gameSelect class=row hidden><label for=gameInput>大会ID</label><input id=gameInput size=13><button id=selectGame>切替</button></div></main>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js" defer></script>
+<script type=module>
+const $=s=>document.querySelector(s);
+const host=location.pathname==='/host',wall=location.pathname==='/wall',user=!host&&!wall,role=host?'host':wall?'monitor':'player';
+const PUBLIC_API='https://asoboon-bingo-v3-production.asoboon425.workers.dev';
+const API_ORIGIN=user?PUBLIC_API:location.origin;
+const LIFF_ID='2009884613-ELc6kolf';
+const jstDay=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const validGame=x=>/^\d{4}-\d{2}-\d{2}-[1-3]$/.test(x||'');
+const queryGame=new URLSearchParams(location.search).get('game');
+let calendar=null,gid=validGame(queryGame)?queryGame:jstDay()+'-1';
+const prefix=()=> 'asoboon-bingo-v3/public-card/'+(calendar?.review?'review':'live')+'/'+gid+'/'+role;
+const read=(suffix,fallback)=>{try{return JSON.parse(localStorage.getItem(prefix()+suffix))??fallback}catch{return fallback}};
+const save=(suffix,v)=>{try{localStorage.setItem(prefix()+suffix,JSON.stringify(v))}catch{}};
+const clear=(suffix)=>{try{localStorage.removeItem(prefix()+suffix)}catch{}};
+const fresh=()=>({id:gid,phase:'waiting',seq:0,h:[],player:null});
+let s=fresh(),q=[],branch=host?read('/branch',null):null;
+let online=false,manual=false,busy=false,notice='',socket=null,token='',expiresAt=0,backoff=0,retry=null,syncing=false,stopped=false,lease=null,connecting=false,snapshotReady=false,offlinePreview=false,epoch=0;
+let liffInit=null,selectedWho=null;
+const api=()=>API_ORIGIN+'/api/'+encodeURIComponent(gid)+'/';
+const phaseName=p=>({waiting:'開催待ち',active:'開催中',ended:'大会終了'}[p]||'開催待ち');
+const lines=[[0,6],[4,4],...[0,1,2,3,4].flatMap(i=>[[i,5],[5*i,1]])];
+const authReady=()=>Boolean(token&&expiresAt>Date.now());
+function timeoutSignal(ms){if(typeof AbortSignal.timeout==='function')return AbortSignal.timeout(ms);const c=new AbortController();setTimeout(()=>c.abort(),ms);return c.signal}
+function win(card,marks){return Array.isArray(card)&&lines.some(([i,d])=>[0,1,2,3,4].every(j=>marks.includes(card[i+d*j])))}
+function selectable(){return calendar&&validGame(gid)&&(host||gid.slice(0,10)===calendar.day&&Number(gid.at(-1))<=calendar.rounds)}
+function paint(){
+ const history=branch?[...branch.base,...branch.add]:s.h||[];
+ $('#game').textContent=gid;$('#statusLine').textContent=phaseName(s.phase)+' • '+(!authReady()&&!offlinePreview?'認証前':!online?'通信断／仮表示':manual?'アナログ／仮表示':'接続中')+' • '+history.length+'球'+(notice?' ｜ '+notice:'');
+ $('#drawDisplay').textContent=history.at(-1)||'–';$('#latestDraw').textContent=history.at(-1)||'–';$('#drawCount').textContent=history.length;$('footer').textContent=history.slice().reverse().join(' • ');
+ $('#authBox').hidden=user||authReady();
+ if(host){const own=Boolean(lease&&Number(lease.until)>Date.now());$('#lease').disabled=busy||!online||!snapshotReady;
+ $('#start').disabled=busy||!online||!snapshotReady||!own||s.phase!=='waiting';$('#end').disabled=busy||!online||!snapshotReady||!own||s.phase==='ended'||!!branch;
+ $('#draw').disabled=busy||s.phase!=='active'||history.length>=75||(online&&(!own||!snapshotReady))||(!online&&!lease);
+ $('#draw').textContent=online?'次の番号を引く':'仮抽選（会場内）';$('#import').hidden=!branch||!online;$('#import').disabled=busy||!own||!snapshotReady;
+ $('#claims').replaceChildren();const people=s.players||{};const entries=Array.isArray(people)?people.map(p=>[p.who||p.id,p]):Object.entries(people);
+ const winners=entries.map(([who,p])=>[who,typeof p==='string'?p:p.prize]).filter(([who,prize])=>who&&['未引換','引換済'].includes(prize));
+ winners.sort((a,b)=>Number(a[1]==='引換済')-Number(b[1]==='引換済'));
+ $('#claimCounts').textContent='未交換 '+winners.filter(x=>x[1]==='未引換').length+'名 ／ 交換済み '+winners.filter(x=>x[1]==='引換済').length+'名';
+ for(const [who,prize] of winners){const row=document.createElement('div');row.className='claim-row '+(prize==='引換済'?'done':'pending');const info=document.createElement('span');info.textContent=String(who).slice(0,10)+'　'+(prize==='未引換'?'未交換':'交換済み');const b=document.createElement('button');b.textContent='個別確認';b.onclick=()=>{selectedWho=who;paint()};row.append(info,b);$('#claims').append(row)}
+ const chosen=winners.find(x=>x[0]===selectedWho);$('#claimDetail').hidden=!chosen;
+ if(chosen){$('#claimIdentity').textContent='確認ID：'+String(chosen[0]).slice(0,10);$('#claimStatus').textContent=chosen[1]==='未引換'?'正式当選・未交換':'景品交換済み';$('#redeem').disabled=busy||!own||!online||!snapshotReady||!!branch||chosen[1]!=='未引換';$('#redeem').textContent=chosen[1]==='引換済'?'交換済み':'景品交換完了'}
+
+ }
+ if(!user)return;
+ const p=s.player,card=p?.card,marks=p?.marks||[0];$('#welcome').hidden=Boolean(card);$('#enter').disabled=busy||!selectable()||s.phase==='ended';$('#offlineCard').hidden=Boolean(card)||!read('/card',null);$('#cardPanel').hidden=!card;if(!card)return;
+ const ownMarks=[...new Set([...marks,...q,0])],official=!offlinePreview&&['未引換','引換済'].includes(p.prize);
+ const formal=official&&p.prize==='未引換',redeemed=official&&p.prize==='引換済';
+ $('#prizePanel').className='prize-panel'+(formal?' winner':redeemed?' redeemed':'');
+ $('#prize').textContent=formal?'ビンゴ達成！':redeemed?'景品交換済み':offlinePreview?'前回カード（仮表示）':win(card,ownMarks)?'仮ビンゴ！':'光った数字をタップ！';
+ $('#prizeInstruction').textContent=formal?(online&&snapshotReady?'スタッフにこの画面を見せてね':'最終確認：正式当選。スタッフがサーバーで確認します'):redeemed?'景品の交換が完了しました。ご参加ありがとう！':win(card,ownMarks)?'ビンゴを申請して正式判定を受けてね':'そろったらビンゴを申請してね';
+ $('#prizeCode').textContent=!offlinePreview&&p.who?'確認ID：'+String(p.who).slice(0,10):'';
+
+ $('#mark').disabled=busy||!online||!snapshotReady||offlinePreview||s.phase!=='active'||!win(card,ownMarks)||official;$('#analog').textContent=manual?'オンライン表示へ':'アナログ切替';
+ $('#cardGrid').replaceChildren(...card.map(n=>{const b=document.createElement('button');b.textContent=n||'★';b.className=marks.includes(n)||n===0?'on':q.includes(n)?'temp':history.includes(n)?'hit':'';b.disabled=n===0||marks.includes(n)||s.phase==='ended'||!(manual||!online||history.includes(n));b.onclick=()=>{q=q.includes(n)?q.filter(i=>i!==n):[...q,n];if(!offlinePreview)save('/marks',q);paint()};return b}));
+}
+function describe(status){return status===401?'認証し直してください':status===409?'競合／開催状況・司会権を再確認してください':status===403?'権限を確認してください':status===429?'通信上限です。会場モニターを利用してください':'通信エラー '+status}
+async function http(action,body,method='POST',anonymous=false){
+ const headers={};if(method!=='GET')headers['Content-Type']='application/json';
+ if(!anonymous&&token)headers.Authorization='Bearer '+token;
+ const options={method,credentials:user?'omit':'same-origin',cache:'no-store',signal:timeoutSignal(6000),headers};
+ if(method!=='GET')options.body=JSON.stringify(body||{});
+ const r=await fetch(api()+action,options);if(!r.ok){const e=Error(describe(r.status));e.status=r.status;throw e}
+ return await r.json();
+}
+function cacheCard(){if(!user||offlinePreview||!s.player?.card)return;save('/card',{card:s.player.card,marks:s.player.marks||[0],h:s.h,phase:s.phase});}
+function state(raw){const next=raw.state||raw.snapshot||raw;if(next.id&&next.id!==gid)return;if(!offlinePreview&&next.seq!==undefined&&next.seq<(s.seq||0))return;
+ if(next.phase||next.h||next.player!==undefined){
+  const oldCard=s.player?.card||read('/card',null)?.card;
+  if(user&&next.player?.card){if(JSON.stringify(next.player.card)!==JSON.stringify(oldCard))clear('/marks');q=read('/marks',[]);offlinePreview=false}
+  if(user&&next.player===null){q=[];offlinePreview=false;clear('/marks');clear('/card')}
+  s={...s,...next};cacheCard();
+ }if(next.lease)lease=next.lease;paint();
+}
+function resetRetry(){if(retry){clearTimeout(retry);retry=null}}
+function resetAuth(){token='';expiresAt=0;lease=null;online=false;snapshotReady=false;pause()}
+async function refresh(){if(syncing||document.hidden||!authReady())return;syncing=true;try{state(await http('snapshot',null,'GET'));snapshotReady=true;notice='同期済み'}catch(e){notice=e.message;if(e.status===401)resetAuth()}finally{syncing=false;paint()}}
+function reconnect(){if(stopped||document.hidden||retry||!authReady())return;if(backoff>=4){notice='再試行を停止しました。会場モニターまたは再確認ボタンをご利用ください';paint();return}
+ const delay=Math.min(30000,1000*2**backoff++)+Math.random()*600;retry=setTimeout(()=>{retry=null;connect()},delay)}
+async function connect(){
+ if(stopped||document.hidden||connecting||!authReady()||socket&&[WebSocket.OPEN,WebSocket.CONNECTING].includes(socket.readyState))return;
+ connecting=true;const capturedEpoch=epoch;
+ try{
+ const {ticket}=await http('ticket',{});if(typeof ticket!=='string'||!/^[A-Za-z0-9._~-]+$/.test(ticket))throw Error('接続チケットを確認してください');
+ if(stopped||document.hidden||epoch!==capturedEpoch||!authReady())return;
+ const wsURL=new URL(api()+'ws');wsURL.protocol=wsURL.protocol==='https:'?'wss:':'ws:';wsURL.searchParams.set('last',String(Number(s.seq||0)));
+ const ws=new WebSocket(wsURL.href,['bingo-v1','tkt-'+ticket]);socket=ws;
+ ws.onopen=()=>{if(socket!==ws)return;online=true;snapshotReady=false;notice='';paint()};
+ ws.onmessage=e=>{if(socket!==ws)return;try{const m=JSON.parse(e.data);if(m.type==='snapshot'){state(m.state);snapshotReady=true;backoff=0;paint();return}if(m.type!=='event')return;if(m.seq<=s.seq)return;if(m.seq!==s.seq+1){refresh();return}
+ const d=m.data||{};const h=[...(s.h||[])];if(Array.isArray(d.h))h.splice(0,h.length,...d.h);else if(Number.isInteger(d.number)&&!h.includes(d.number))h.push(d.number);else if(Array.isArray(d.add))h.push(...d.add.filter(n=>!h.includes(n)));
+ s={...s,seq:m.seq,h,phase:d.phase||s.phase};if(m.kind==='start')s.phase='active';if(m.kind==='end')s.phase='ended';cacheCard();paint()
+ }catch{refresh()}};
+ ws.onerror=()=>{if(socket===ws){online=false;paint()}};ws.onclose=()=>{if(socket!==ws)return;socket=null;online=false;snapshotReady=false;paint();reconnect()};
+ }catch(e){notice=e.message;if(e.status===401)resetAuth();else if(e.status===429){backoff=4}else reconnect();paint()}finally{connecting=false}
+}
+function pause(){epoch++;resetRetry();if(socket){const old=socket;socket=null;old.close()}online=false;snapshotReady=false;paint()}
+async function initLiff(){if(!liffInit){liffInit=(async()=>{if(!window.liff){await new Promise((resolve,reject)=>{const script=document.querySelector('script[src*="line-scdn"]');if(!script)return reject(Error('LINE認証を読み込めません'));const t=setTimeout(()=>reject(Error('LINE認証を読み込めません')),7000);script.addEventListener('load',()=>{clearTimeout(t);resolve()},{once:true});script.addEventListener('error',()=>{clearTimeout(t);reject(Error('LINE認証を読み込めません'))},{once:true})})};if(!window.liff)throw Error('LINE認証を読み込めません');await liff.init({liffId:LIFF_ID})})().catch(e=>{liffInit=null;throw e})}return liffInit}
+function acceptSession(result){if(result?.ok!==true||result.role!==role||typeof result.token!=='string'||!Number.isFinite(Number(result.expiresAt)))throw Error('認証応答を確認してください');let exp=Number(result.expiresAt);if(exp<1e12)exp*=1000;if(exp<=Date.now())throw Error('認証期限切れ');token=result.token;expiresAt=exp;backoff=0;}
+async function playerSession(allowLogin){await initLiff();if(!liff.isLoggedIn()){if(allowLogin){liff.login({redirectUri:location.href});return false}return false}const idToken=liff.getIDToken();if(!idToken)throw Error('LINE本人情報を取得できません');const reviewSecret=calendar?.review?$('#reviewSecret').value:'';if(calendar?.review&&!reviewSecret)throw Error('検収用コードを入力してください');acceptSession(await http('session',{idToken,...(calendar?.review?{reviewSecret}:{})},'POST',true));$('#reviewSecret').value='';return true}
+async function operatorSession(){const input=$('#operatorSecret');const secret=input.value;input.value='';if(!secret)throw Error('運営用の認証コードを入力してください');acceptSession(await http(host?'operator-session':'monitor-session',{secret},'POST',true));await connect();}
+async function enter(){if(busy||!selectable())return;busy=true;paint();try{if(!authReady()&&!await playerSession(true))return;state(await http('enter',{}));notice='エントリー完了';await connect()}catch(e){notice=e.message;if(e.status===401)resetAuth()}finally{busy=false;paint()}}
+async function act(action,body={},renew=false){if(busy||!authReady())return;busy=true;paint();try{if(renew&&(!lease||lease.until<Date.now()+90000))state(await http('lease',{}));if(renew&&!lease)throw Error('司会権未取得');state(await http(action,renew?{...body,fence:lease.fence,expectedSeq:Number(s.seq||0),commandId:crypto.randomUUID()}:body));notice='処理完了';if(action==='mark'){q=[];save('/marks',q)}if(action==='import'){branch=null;clear('/branch')}}catch(e){notice=e.message;if(e.status===401)resetAuth();else if(e.status!==429)await refresh()}finally{busy=false;paint()}}
+const command=(a,b={})=>act(a,b,true);
+$('#controls').hidden=!host;$('#player').hidden=!user;$('#drawDisplay').hidden=user;$('#drawSummary').hidden=!user;if(user)document.body.classList.add('customer');if(wall)$('main').classList.add('wall');if(host){$('#redeem').onclick=()=>{if(selectedWho)command('claim',{who:selectedWho})};$('#closeClaim').onclick=()=>{selectedWho=null;paint()}}
+$('#gameSelect').hidden=!host;$('#gameInput').value=gid;$('#selectGame').onclick=()=>{if(validGame($('#gameInput').value)){const target=new URL(location.href);target.searchParams.set('game',$('#gameInput').value);location.href=target.href}};
+$('#lease').onclick=()=>act('lease');$('#start').onclick=()=>command('start');$('#end').onclick=()=>confirm('大会を終了しますか？')&&command('end');
+$('#draw').onclick=()=>{if(online){if(branch){notice='仮履歴を照合してください';paint();return}command('draw');return}if(!lease||s.phase!=='active')return;branch ||= {base:[...(s.h||[])],add:[]};const rem=Array.from({length:75},(_,i)=>i+1).filter(n=>![...branch.base,...branch.add].includes(n));if(rem.length){const a=new Uint32Array(1);crypto.getRandomValues(a);branch.add.push(rem[a[0]%rem.length]);save('/branch',branch);paint()}};
+$('#import').onclick=()=>branch&&confirm('仮抽選を正式履歴と照合しますか？')&&command('import',branch);
+$('#enter').onclick=enter;$('#offlineCard').onclick=()=>{const c=read('/card',null);if(!c)return;offlinePreview=true;s={...fresh(),phase:c.phase,h:c.h,player:{card:c.card,marks:c.marks}};q=read('/marks',[]);paint()};
+$('#mark').onclick=()=>act('mark',{marks:[...new Set([...(s.player?.marks||[]),...q])].filter(n=>(s.h||[]).includes(n))});$('#analog').onclick=()=>{manual=!manual;paint()};
+$('#authBtn').onclick=async()=>{if(busy)return;busy=true;paint();try{await operatorSession();notice='運営認証完了'}catch(e){notice=e.message}finally{busy=false;paint()}};
+$('#resync').onclick=async()=>{if(busy)return;backoff=0;resetRetry();if(user&&!authReady()){busy=true;paint();try{if(await playerSession(true)){await connect()}}catch(e){notice=e.message}finally{busy=false;paint()}}else if(authReady()){if(online)await refresh();else await connect()}else{$('#operatorSecret').focus()}};
+document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();return}backoff=0;connect()});window.addEventListener('offline',pause);window.addEventListener('online',()=>{backoff=0;connect()});window.addEventListener('pagehide',()=>{stopped=true;pause()});window.addEventListener('pageshow',()=>{if(stopped){stopped=false;connect()}});
+async function boot(){paint();try{const r=await fetch(API_ORIGIN+'/api/calendar',{credentials:user?'omit':'same-origin',cache:'no-store',signal:timeoutSignal(5000)});if(!r.ok)throw Error(describe(r.status));calendar=await r.json();$('#reviewAccess').hidden=!calendar.review;$('#reviewPlayer').hidden=!user;if(host)branch=read('/branch',null);if(!/^\d{4}-\d{2}-\d{2}$/.test(calendar.day)||!Number.isInteger(calendar.rounds)||calendar.rounds<0||calendar.rounds>3)throw Error('開催情報を確認してください');if(!queryGame||user&&queryGame.slice(0,10)!==calendar.day){gid=calendar.day+'-1';s=fresh();branch=host?read('/branch',null):null}$('#gameInput').value=gid;
+ const box=$('#rounds');box.hidden=!user||calendar.rounds<2;for(let n=1;n<=calendar.rounds;n++){const b=document.createElement('button');b.textContent='第'+n+'回';b.disabled=gid===calendar.day+'-'+n;b.onclick=()=>{const target=new URL(location.href);target.searchParams.set('game',calendar.day+'-'+n);location.href=target.href};box.append(b)}
+ if(calendar.rounds===0&&user)notice='本日は開催しません';else if(user&&!selectable())notice='指定された大会は開催されません';else if(user){notice='参加ボタンを押してください';if(read('/card',null)&&await playerSession(false))await connect()}else notice='運営用認証が必要です';
+ }catch(e){notice=e.message}finally{paint()}}boot();
+</script></body></html>
