@@ -1224,8 +1224,11 @@ test('AirWAIT text link opens the configured WEB reception externally on user ta
     status:200,contentType:'text/html;charset=utf-8',body:'<!doctype html><html><title>AirWAIT mock</title><body>WEB reception</body></html>'
   }));
   await page.goto(BASE,{waitUntil:'domcontentloaded'});
-  const link=page.locator('#v38Slots a[href*="airwait.jp"]').first();
+  // The final customer-facing board replaces and hides the source crowd list.
+  // Click the actual rendered action, not a transient or hidden source anchor.
+  const link=page.locator('#v613Board a[href*="airwait.jp"]').first();
   await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute('href','https://airwait.jp/WCSP/storeDetail?storeNo=AKR2298124918');
   const popupPromise=page.waitForEvent('popup');
   await link.click();
   const popup=await popupPromise;
