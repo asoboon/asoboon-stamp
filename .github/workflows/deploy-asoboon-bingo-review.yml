@@ -59,3 +59,9 @@ jobs:
           curl -fsS -H 'Origin: https://asoboon.github.io' "$url/api/calendar" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{let j=JSON.parse(s);if(j.review!==true)process.exit(1);console.log("review calendar ok")})'
           code=$(curl -sS -o /dev/null -w '%{http_code}' -H 'Origin: https://asoboon.github.io' -H 'Content-Type: application/json' -d '{"idToken":"not-a-real-test-id-token-long-enough"}' "$url/api/2026-12-25-1/session")
           test "$code" = 403
+
+          for page in host wall; do
+            rc=$(curl -sS --retry 3 -o /tmp/bingo-$page.html -w '%{http_code}' "$url/$page")
+            test "$rc" = 200
+            grep -q '<title>アソブーンビンゴ' /tmp/bingo-$page.html
+          done
