@@ -11,3 +11,61 @@
 .hands button{font-size:clamp(50px,16vw,76px);min-width:0;padding:12px 0 10px;line-height:1.15}.hands button span{font-size:clamp(13px,4vw,17px);margin-top:4px}.versus span{font-size:clamp(57px,21vw,96px);line-height:1.13}.versus div{padding:8px 2px}.versus small{font-size:14px}.wall .big{font-size:clamp(140px,36vw,300px)}
 
 .countdown{display:grid;gap:2px;text-align:center;margin:14px 0;padding:12px 14px;background:#fff4c7;color:#614300;border:2px solid #e4b520;border-radius:20px}.countdown span{font-weight:850;font-size:17px}.countdown strong{font-size:clamp(44px,12vw,64px);line-height:1.1;font-variant-numeric:tabular-nums}.countdown small{font-weight:750;font-size:14px}.countdown.urgent{background:#ffe4e0;color:#9e311f;border-color:#df6851}select{font:inherit;font-weight:800;color:var(--dark);background:white;border:2px solid #a4c5b8;border-radius:12px;padding:11px;width:100%}.hands+label{margin-top:14px}
+
+/* Design V3, presentation only: no additional requests or changes to tournament rules. */
+:root{background:#f3f6f8}
+body{background:#fff}
+main{padding:12px 12px 24px}
+header{display:grid;grid-template-columns:1fr auto;align-items:center;text-align:left;background:#fff;border:1px solid #d4e4dc;box-shadow:0 3px 0 #ebf2ed;border-radius:18px;padding:10px 12px;gap:5px}
+header .brand{grid-column:1;grid-row:1;font-size:13px}header h1{grid-column:1/-1;grid-row:2;font-size:clamp(23px,5vw,38px);margin:3px 0 0}header .tag{grid-column:2;grid-row:1;font-size:11px;border-radius:20px;background:#dff2ec;color:#126547;padding:5px 7px;text-align:center;max-width:140px}
+.panel{border:1.5px solid #d2dfda;margin-top:12px;padding:13px;box-shadow:none;border-radius:17px}
+.panel h2{text-align:center;font-size:23px;margin:3px 0 7px}
+.hand-rock{--hand-bg:#fff0ed;--hand-edge:#d93427}.hand-scissors{--hand-bg:#e8f5ff;--hand-edge:#0579cb}.hand-paper{--hand-bg:#fff6c9;--hand-edge:#e8aa00}
+.hand-art{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain}
+.hands{gap:6px;margin-top:8px}
+.hands button.hand-choice{position:relative;overflow:hidden;border:2px solid var(--hand-edge);background:var(--hand-bg);border-radius:13px;box-shadow:0 3px #d2dade;padding:7px 1px 8px;min-height:115px;gap:2px;font-size:16px}
+.hands .hand-art{max-width:108px;width:100%}.hands button.hand-choice span{font-size:16px;font-weight:900;line-height:1.2;margin:0}
+.hands button.chosen{outline:2px solid var(--hand-edge);outline-offset:-4px;box-shadow:0 3px var(--hand-edge)}
+.selected-mark{position:absolute;z-index:1;right:4px;top:4px;background:#155780;color:#fff;font-size:12px;line-height:19px;width:19px;height:19px;border-radius:50%;font-style:normal}
+button.primary{background:#ffce2c;color:#253027;border:2px solid #de9b00;box-shadow:0 3px #de9b00;padding:12px 6px;border-radius:13px;font-size:19px;margin-top:7px}
+button.primary:disabled{background:#d4dfd8;color:#4b5d54;border-color:#cedad2;box-shadow:none}
+.customer .notice,.customer .subtle{text-align:center;margin:8px 0;font-size:13px}
+.countdown{margin:11px 0;padding:8px 9px;background:#fff4b4;border:2px solid #f1c834;gap:1px}
+.countdown strong{font-size:clamp(36px,10vw,52px);line-height:1}.countdown span{font-size:13px}.countdown small{font-size:12px}
+.waiting-hand{background:var(--hand-bg);border:1.5px solid var(--hand-edge);border-radius:16px;text-align:center;padding:6px;max-width:210px;margin:6px auto}
+.waiting-hand small,.waiting-hand strong{display:block;font-size:15px}.waiting-hand .hand-art{max-width:142px;margin:0 auto}
+.wait-cheer{background:#fff4cd;border:1px solid #f0d36f;padding:9px;border-radius:12px;color:#6c4a09}
+.outcome{margin-top:11px;padding:8px 8px 9px;border-radius:18px;box-shadow:none;border-width:2px}
+.outcome-title{font-size:clamp(45px,14vw,66px);line-height:1.1;letter-spacing:0}.outcome-stage{font-size:12px}
+.outcome-win{background:linear-gradient(28deg,transparent 43%,#f7504a 43% 57%,transparent 57%) 10px 7px/12px 16px no-repeat,linear-gradient(-30deg,transparent 40%,#148ad8 40% 60%,transparent 60%) 29px 28px/12px 15px no-repeat,linear-gradient(-32deg,transparent 43%,#0ca56b 43% 57%,transparent 57%) calc(100% - 10px) 7px/12px 16px no-repeat,linear-gradient(24deg,transparent 40%,#f7504a 40% 60%,transparent 60%) calc(100% - 29px) 28px/12px 16px no-repeat,#fff4c3;color:#7c4100;border-color:#e8b900}
+.outcome-draw{background:#e2f7ed;color:#116144;border-color:#42ae80}.outcome-loss{background:#eaf0ff;color:#314e96;border-color:#8098dc}
+.result-cheer{font-size:12px;font-weight:850;margin:1px 0 6px}
+.versus{gap:6px;grid-template-columns:1fr auto 1fr;margin:5px auto 0;max-width:340px}
+.versus .hand-tile{background:var(--hand-bg);border:1px solid #d4e2db;border-radius:12px;padding:5px 1px 4px;overflow:hidden}
+.versus .hand-tile small{display:block;font-size:13px;font-weight:800;color:#25473a}
+.versus .hand-art{max-width:94px;margin:0 auto}
+.versus .hand-tile span{display:block;font-size:14px;color:#253e34}
+.versus b{font-size:14px}
+.prize-panel{padding:9px 6px;margin-top:9px;text-align:center;color:#24483b;background:#fff;border:2px solid #d4e1e2}
+.prize-panel p{margin:5px 0;font-size:13px}.prize-panel .prize-title{font-size:19px;font-weight:900;line-height:1.2}.prize-title span{font-size:15px;color:#176840}
+.prize-panel .code{margin:5px auto;background:#eef4f0;border-radius:8px;padding:6px;font-size:23px;max-width:240px}
+.slot .hand-art{max-width:73px;margin:auto}.slot .unknown-hand{font-size:30px}
+.wall main{max-width:1100px}.wall header{padding:14px 20px}.wall header .brand{font-size:22px}.wall header h1{font-size:35px}.wall header .tag{font-size:20px;max-width:280px;padding:8px 13px}
+.wall-panel{padding:12px 18px;border-radius:22px}
+.wall-main{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:center}
+.wall-copy{text-align:left;color:#183d32}.wall-kicker{font-size:clamp(20px,3vw,28px);font-weight:900}.wall-title{font-size:clamp(43px,7vw,67px);font-weight:950;line-height:1.1}.wall-copy p{font-size:22px;font-weight:750;margin:10px 0}.wall-copy .wall-entries{font-size:18px;color:#527060}
+.wall-display{background:var(--hand-bg,#f1f7f4);border:2px solid var(--hand-edge,#c4dace);border-radius:20px;padding:6px 3px;text-align:center;overflow:hidden}
+.wall-label{font-size:clamp(19px,2.4vw,25px);font-weight:900;white-space:normal}
+.wall-display>.hand-art{max-width:352px;width:100%;margin:-19px auto -20px}
+.wall-choices{display:flex;justify-content:center;gap:5px}.wall-choices .hand-art{width:30%;max-width:110px}
+@media(max-width:420px){main{padding:9px 10px 18px}.customer .panel{padding:9px 7px}.customer footer{margin-top:8px}.customer .hands .hand-art{max-width:91px}.customer .prize-panel{margin-top:8px}.customer #toast:empty{display:none}}
+@media(max-width:650px){.wall-main{grid-template-columns:1fr}.wall-copy{text-align:center}.wall-display>.hand-art{max-width:260px}.wall-copy p{margin:4px 0}}
+
+/* Keep the projection entirely in its 16:9 viewport; enlarge art inside its existing card. */
+.wall main{padding:10px 12px 0}
+.wall header{display:flex;justify-content:space-between;gap:9px;padding:9px 20px}
+.wall header h1{display:none}
+.wall-panel{margin-top:8px}
+.customer .hands .hand-art{width:100px;max-width:none;flex-shrink:0}
+.customer .versus .hand-art{max-width:106px}
+@media(max-width:360px){.customer .hands .hand-art{max-width:100px;width:100px}}
