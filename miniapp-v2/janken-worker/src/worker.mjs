@@ -89,9 +89,17 @@ export default {async fetch(r,env){
  const send=(act,method='GET',data)=>stub.fetch(new Request(new URL('/internal/'+act,u),{method,headers:h,...(data?{body:JSON.stringify(data)}:{})}));
  if(action==='status'&&r.method==='GET')return wrap(await send('status'));
  if(action==='session'&&r.method==='POST'){const v=await body(r);let a;
- if(v.role==='host'){if(!opReq||typeof v.secret!=='string'||v.secret.length>1024||!env.HOST_ACCESS_SECRET||env.HOST_ACCESS_SECRET.length<32||!same(await hmac(env.SESSION_SECRET,v.secret),await hmac(env.SESSION_SECRET,env.HOST_ACCESS_SECRET)))return answer({error:'auth'},401);a={role:'host',sub:'staff'}}
+ if(v.role==='host'){
+  if(!opReq||!env.HOST_ACCESS_SECRET||env.HOST_ACCESS_SECRET.length<32)return answer({error:'auth'},401);
+  const cookie=(r.headers.get('cookie')||'').split(';').map(z=>z.trim()).find(z=>z.startsWith('janken_staff='))?.slice(13)||'';
+  const cached=await auth(env.SESSION_SECRET,cookie);
+  if(!v.grant&&!v.secret&&cached?.role==='host'&&cached.day===day()&&cached.origin===op)return answer({token:cookie,expiresAt:cached.exp,role:'host'});
+  let permitted=false;if(typeof v.grant==='string'&&/^[A-Za-z0-9_-]{43}$/.test(v.grant))permitted=same(dec(v.grant),await hmac(env.HOST_ACCESS_SECRET,'asoboon-janken-staff-link-v1'));
+  if(typeof v.secret==='string'&&v.secret.length<=1024)permitted=permitted||same(await hmac(env.SESSION_SECRET,v.secret),await hmac(env.SESSION_SECRET,env.HOST_ACCESS_SECRET));
+  if(!permitted)return answer({error:'auth'},401);a={role:'host',sub:'staff'}
+ }
  else{if(!pubReq&&!lab)return answer({error:'origin'},403);const adm=await send('auth-budget','POST');if(!adm.ok)return wrap(adm);const sub=lab&&typeof v.testId==='string'?await hash(v.testId):await line(v.idToken,env);if(!sub)return answer({error:'auth'},401);a={role:'player',sub}}
- a.day=day();a.origin=origin||op;a.exp=Date.now()+4*3600000;return answer({token:await sign(env.SESSION_SECRET,a),expiresAt:a.exp,role:a.role})}
+ a.day=day();a.origin=origin||op;a.exp=Date.now()+4*3600000;const issued=await sign(env.SESSION_SECRET,a);const head=a.role==='host'?{'Set-Cookie':'janken_staff='+issued+'; Path=/api/; HttpOnly; SameSite=Strict; Max-Age=14400'+(u.protocol==='https:'?'; Secure':'')}:{};return wrap(json({token:issued,expiresAt:a.exp,role:a.role},200,head))}
  if(action==='ws'){if(r.method!=='GET'||r.headers.get('upgrade')?.toLowerCase()!=='websocket'||!origin)fail(426,'upgrade');const p=(r.headers.get('sec-websocket-protocol')||'').split(',').map(x=>x.trim());if(p[0]!==proto||p.length>2||p[1]&&!/^tkt-[A-Za-z0-9_-]{43}$/.test(p[1]))fail(401,'ticket');h.set('upgrade','websocket');h.set('sec-websocket-protocol',proto);h.set('x-janken-origin',origin);if(p[1])h.set('x-janken-ticket',p[1].slice(4));return send('ws')}
  const a=await auth(env.SESSION_SECRET,(r.headers.get('authorization')||'').replace(/^Bearer /,''));if(!a||a.day!==day()||a.role==='host'&&!opReq||a.role==='player'&&!pubReq&&!lab)fail(401,'session');
  if(!['snapshot','ticket','enter','open','lock','reveal','claim'].includes(action))fail(404,'action');

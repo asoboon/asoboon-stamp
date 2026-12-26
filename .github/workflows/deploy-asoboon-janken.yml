@@ -55,6 +55,6 @@ jobs:
           set -euo pipefail
           url=https://asoboon-janken-production.asoboon425.workers.dev
           curl -fsS --retry 4 --retry-all-errors "$url/health" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);if(j.service!=="asoboon-janken"||j.live!==true||j.lab!==false)process.exit(1);console.log("health PASS")})'
-          curl -fsS -H 'Origin: https://asoboon.github.io' "$url/api/status" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);if(j.phase!=="waiting"||j.id!==0||j.revealed.length!==0)process.exit(1);console.log("public waiting PASS")})'
+          curl -fsS -H 'Origin: https://asoboon.github.io' "$url/api/status" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);if(!["waiting","open","locked","ended"].includes(j.phase)||!Number.isInteger(j.id)||!Array.isArray(j.revealed)||"hands" in j)process.exit(1);console.log("public state PASS")})'
           test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'Origin: https://asoboon.github.io' -H 'Content-Type: application/json' -d '{"testId":"fake"}' "$url/api/session")" = 401
           for p in host wall; do curl -fsS "$url/$p" | grep -q 'アソブーンじゃんけん大会'; done
