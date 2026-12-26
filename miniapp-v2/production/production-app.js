@@ -598,12 +598,14 @@ const assetHref=path=>resolveHref(ASSET_BASE,path);
 const siteHref=path=>resolveHref(SITE_BASE,path);
 const CROWD_CACHE_MAX_AGE_MS=90*1000;
 const CROWD_STALE_MS=9e4;
-let crowdPollTimer=0,crowdStale=false,crowdRetryAt=0,crowdManualAt=0,crowdClosed=false;
+let crowdPollTimer=0,crowdStale=false,crowdRetryAt=0,crowdManualAt=0,crowdClosed=false,crowdManualPending=false;
 let crowdHiddenConfirmed=false,crowdPublicFlags=null,crowdFlagsDate='';
 let publicReception={verified:false,source:'initial',slots:[]};
 function scheduleCrowd(){
 clearTimeout(crowdPollTimer);crowdPollTimer=0;
-if(currentView()!=='home'||day?.isClosed||(crowdClosed&&publicReception?.verified!==true))return;
+if(currentView()!=='home'||day?.isClosed||document.hidden)return;
+// Empty or unverified reads are not terminal: AirWAIT can reopen slots.
+if(nowJst().minutes>=clockMinutes(businessForBoard()?.closingTime))return;
 const now=Date.now(),wait=crowdRetryAt>now?Math.min(30000,crowdRetryAt-now):crowdAt?(crowdReadOnly()?180e3:30e3):15e3
 crowdPollTimer=setTimeout(()=>{crowdPollTimer=0;fetchCrowd(true)},wait)
 }
@@ -996,9 +998,9 @@ try{return await job}finally{if(pf?.job===job)pf=null}
 }
 async function fetchCrowd(force=false,manual=false){
 if(document.hidden||currentView()!=='home'||crowdLoading)return;
-if(Date.now()<crowdRetryAt){void publicRead().catch(()=>{});scheduleCrowd();return}
+if(Date.now()<crowdRetryAt&&!manual){scheduleCrowd();return}
 const fresh=!force&&crowdSlots&&!crowdStale&&Date.now()-crowdAt<30000;
-if(fresh&&!ep&&publicReception?.source!=='initial'){scheduleCrowd();return}
+if(fresh&&!ep&&publicReception?.verified===true&&Date.now()-Date.parse(publicReception.fetchedAt)<30000){scheduleCrowd();return}
 crowdLoading=true;crowdError='';crowdClosed=false;
 if(crowdFlagsDate!==String(day?.operationalDate||'')){crowdPublicFlags=null;crowdFlagsDate=''}
 const earlyP=ep;ep=null;
@@ -1067,6 +1069,7 @@ try{localStorage.removeItem(LAST_CROWD_KEY);localStorage.removeItem(CROWD_CACHE_
 if(crowdClosed)try{localStorage.removeItem(CROWD_CACHE_KEY)}catch{}
 crowdLoading=false;
 if(currentView()==='home'){renderSlots();renderHero(latest||{kind:'none'});scheduleCrowd()}
+if(crowdManualPending){crowdManualPending=false;queueMicrotask(()=>{if(currentView()==='home'&&!document.hidden)void fetchCrowd(true,true)})}
 }
 }
 async function refreshDay(force=false){if(closingPreview())void loadTomorrow();if(dayLoading)return;if(typeof D.getCurrent!=='function'){dayError='BUSINESS_DAY_UNAVAILABLE';renderSlots();return}dayLoading=true;dayError='';if(!day&&!force)prefetchCrowd();try{const previousDate=String(day?.operationalDate||'');day=await Promise.race([D.getCurrent({force}),new Promise((_,reject)=>setTimeout(()=>reject(Error('BUSINESS_DAY_HOME_TIMEOUT')),12000))]);if(!day?.ok)throw Error('BUSINESS_DAY_UNAVAILABLE');if(previousDate&&previousDate!==String(day.operationalDate)){crowdSlots=null;crowdDetails=[];crowdAt=0;crowdStale=false;crowdClosed=false;crowdHiddenConfirmed=false;crowdPublicFlags=null;clearTimeout(crowdPollTimer)}
@@ -1097,8 +1100,9 @@ renderSlots();renderHero(latest||{kind:'none'});
 void fetchCrowd(true,true);return;
 }
 if(e.target?.closest?.('#v38CrowdUpdate')){
-if(crowdLoading||Date.now()-crowdManualAt<15000)return;
+if(Date.now()-crowdManualAt<15000)return;
 crowdManualAt=Date.now();
+if(crowdLoading){crowdManualPending=true;return}
 void fetchCrowd(true,true);
 }
 });
