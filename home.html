@@ -24,14 +24,14 @@
   })();
   </script>
   <!-- Compare live release and refresh stale cached HTML once, preserving LIFF state. -->
-  <script src="./miniapp-v2/production/release-guard.js?id=543ba768a9fd"></script>
+  <script src="./miniapp-v2/production/release-guard.js?id=d168cec4042a"></script>
   <!-- Once QR/NFC handoff has run, start downloading the two HOME assets immediately.
        This avoids the extra waterfall hop through the tiny shell-loader. -->
   <script>
   if(window.ASOBOON_PRODUCTION_SHELL&&!window.ASOBOON_ASOQUEST_HANDOFF){
     for(const [kind,src] of [
       ['style','./miniapp-v2/production/production-app.css?v=d2f432b8e79b'],
-      ['script','./miniapp-v2/production/production-app.js?v=bb3c88c11985']
+      ['script','./miniapp-v2/production/production-app.js?v=4aba16da100e']
     ]){
       const link=document.createElement('link');
       link.rel='preload';link.as=kind;link.href=src;document.head.appendChild(link);
@@ -57,7 +57,7 @@
   <script>
   if(window.ASOBOON_PRODUCTION_SHELL){
     const s=document.createElement('script');
-    s.src='./miniapp-v2/production/production-shell-loader.js?v=169fd01e7327';
+    s.src='./miniapp-v2/production/production-shell-loader.js?v=371ad9c62591';
     s.async=false;
     document.head.appendChild(s);
   }

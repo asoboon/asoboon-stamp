@@ -149,6 +149,8 @@ for(const [jp,values] of Object.entries({
 
 // BINGO entry: route-only; no request is made until the visitor selects it.
 Object.assign(window.ASOBOON_I18N_DICTIONARY,{
+ 'アソブーンじゃんけん大会':{'en':'ASOBooN Rock Paper Scissors','zh-CN':'ASOBooN 猜拳比赛','vi':'ASOBooN Oẳn tù tì','ne':'ASOBooN ढुंगा कागज कैंची','ko':'ASOBooN 가위바위보 대회','kmr':'ASOBooN Pêşbirka Kevir Kaxez Meqes'},
+ 'グー・チョキ・パーで大会に参加しよう':{'en':'Join the rock paper scissors tournament','zh-CN':'参加石头剪刀布比赛','vi':'Tham gia cuộc thi oẳn tù tì','ne':'ढुंगा कागज कैंची प्रतियोगितामा भाग लिनुहोस्','ko':'가위바위보 대회에 참가하세요','kmr':'Tevlî pêşbirka kevir kaxez meqes bibe'},
  'アソブーンビンゴ':{'en':'ASOBooN Bingo','zh-CN':'ASOBooN 宾果','vi':'ASOBooN Bingo','ne':'ASOBooN बिङ्गो','ko':'ASOBooN 빙고','kmr':'ASOBooN Bîngo'},
  '開催中のビンゴ大会に参加しよう':{'en':'Join the current bingo event','zh-CN':'参加正在举行的宾果活动','vi':'Tham gia sự kiện Bingo đang diễn ra','ne':'चलिरहेको बिङ्गो खेलमा सहभागी हुनुहोस्','ko':'진행 중인 빙고 행사에 참여하세요','kmr':'Tevlî çalakiya bîngoyê ya heyî bibin'}
 });

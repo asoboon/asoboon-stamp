@@ -162,7 +162,7 @@ for(const width of [320,375,390,430,768]){
  });
 }
 
-test('Production PLAY lists Bingo first and retains all five existing links',async({page})=>{
+test('Production PLAY lists Janken first, hides Bingo and retains all five existing links',async({page})=>{
  await installProduction(page);
  await page.goto(BASE,{waitUntil:'domcontentloaded'});
  await expect(page.locator('.v38-play,.v38-play-card,#v59PlayFold')).toHaveCount(0);
@@ -170,11 +170,12 @@ test('Production PLAY lists Bingo first and retains all five existing links',asy
  await expect(page.locator('.cm-hub h1')).toHaveText('あそび');
  const cards=page.locator('.cm-hub-list a.cm-hub-row');
  await expect(cards).toHaveCount(6);
- await expect(cards.first()).toContainText('アソブーンビンゴ');
- await expect(cards.first()).toHaveAttribute('href','https://asoboon.github.io/asoboon-stamp/miniapp-v2/production/bingo/');
+ await expect(cards.first()).toContainText('アソブーンじゃんけん大会');
+ await expect(cards.filter({hasText:'ビンゴ'})).toHaveCount(0);
+ await expect(cards.first()).toHaveAttribute('href','https://asoboon.github.io/asoboon-stamp/miniapp-v2/production/janken/');
  await expect(cards.first()).not.toHaveAttribute('target','_blank');
  await expect(cards.nth(1)).toContainText('ASOQUEST スタンプラリー');
- for(const label of ['ビンゴ','ASOQUEST スタンプラリー','BOON パズル','ブーンジャンプ','ブーンRUN','おみくじ']){
+ for(const label of ['じゃんけん大会','ASOQUEST スタンプラリー','BOON パズル','ブーンジャンプ','ブーンRUN','おみくじ']){
   await expect(cards.filter({hasText:label})).toHaveAttribute('data-external','1');
  }
  await expect(cards.filter({hasText:'ASOQUEST スタンプラリー'})).toHaveAttribute('href',/asoquest\//);

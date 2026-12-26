@@ -1,0 +1,61 @@
+name: deploy-asoboon-janken
+on:
+  push:
+    branches: [feat/dots-janken-20261226]
+    paths: ['miniapp-v2/janken-worker/**', '.github/workflows/deploy-asoboon-janken.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: asoboon-janken-production-only
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/feat/dots-janken-20261226'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: miniapp-v2/janken-worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Isolated regression and synthetic production authentication
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts=false
+          node --check src/worker.mjs
+          node --check public/app.js
+          node test/contract.mjs
+          node test/production-auth.mjs
+          node test/clock.mjs
+          for f in index.html app.js style.css clock.js; do cmp public/"$f" ../production/janken/"$f"; done
+      - name: Deploy dedicated Janken Worker only
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SESSION_SECRET: ${{ secrets.JANKEN_SESSION_SECRET }}
+          HOST_ACCESS_SECRET: ${{ secrets.JANKEN_HOST_ACCESS_SECRET }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$CLOUDFLARE_API_TOKEN"
+          node - <<'NODE'
+          const fs=require('node:fs');const c=JSON.parse(fs.readFileSync('wrangler.jsonc','utf8'));
+          if(c.account_id!=='7bb41607cf8c1585e9cf166d1609f8c1'||c.name!=='asoboon-janken-production'||c.vars.MODE!=='PROD'||c.vars.LIVE_ENABLED!=='false'||c.d1_databases||c.services||c.durable_objects.bindings.length!==1)process.exit(2);
+          const s=process.env.SESSION_SECRET,h=process.env.HOST_ACCESS_SECRET;
+          if(!s||!h||s.length<32||h.length<32||s===h)process.exit(3);
+          fs.writeFileSync(process.env.RUNNER_TEMP+'/janken-secrets.json',JSON.stringify({SESSION_SECRET:s,HOST_ACCESS_SECRET:h}),{mode:0o600});
+          NODE
+          trap 'rm -f "$RUNNER_TEMP/janken-secrets.json"' EXIT
+          npx --yes wrangler@4.176.0 deploy --dry-run --config wrangler.jsonc
+          npx --yes wrangler@4.176.0 deploy --config wrangler.jsonc --var LIVE_ENABLED:true --secrets-file "$RUNNER_TEMP/janken-secrets.json"
+      - name: Verify live service without starting a tournament
+        run: |
+          set -euo pipefail
+          url=https://asoboon-janken-production.asoboon425.workers.dev
+          curl -fsS --retry 4 --retry-all-errors "$url/health" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);if(j.service!=="asoboon-janken"||j.live!==true||j.lab!==false)process.exit(1);console.log("health PASS")})'
+          curl -fsS -H 'Origin: https://asoboon.github.io' "$url/api/status" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);if(!["waiting","open","locked","ended"].includes(j.phase)||!Number.isInteger(j.id)||!Array.isArray(j.revealed)||"hands" in j)process.exit(1);console.log("public state PASS")})'
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'Origin: https://asoboon.github.io' -H 'Content-Type: application/json' -d '{"testId":"fake"}' "$url/api/session")" = 401
+          for p in host wall; do curl -fsS "$url/$p" | grep -q 'アソブーンじゃんけん大会'; done
