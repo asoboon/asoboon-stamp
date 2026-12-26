@@ -9,3 +9,5 @@
 
 /* Large recognizable hand marks on both the selection and reveal screens. */
 .hands button{font-size:clamp(50px,16vw,76px);min-width:0;padding:12px 0 10px;line-height:1.15}.hands button span{font-size:clamp(13px,4vw,17px);margin-top:4px}.versus span{font-size:clamp(57px,21vw,96px);line-height:1.13}.versus div{padding:8px 2px}.versus small{font-size:14px}.wall .big{font-size:clamp(140px,36vw,300px)}
+
+.countdown{display:grid;gap:2px;text-align:center;margin:14px 0;padding:12px 14px;background:#fff4c7;color:#614300;border:2px solid #e4b520;border-radius:20px}.countdown span{font-weight:850;font-size:17px}.countdown strong{font-size:clamp(44px,12vw,64px);line-height:1.1;font-variant-numeric:tabular-nums}.countdown small{font-weight:750;font-size:14px}.countdown.urgent{background:#ffe4e0;color:#9e311f;border-color:#df6851}select{font:inherit;font-weight:800;color:var(--dark);background:white;border:2px solid #a4c5b8;border-radius:12px;padding:11px;width:100%}.hands+label{margin-top:14px}
