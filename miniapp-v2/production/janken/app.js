@@ -21,16 +21,22 @@ function handButtons(){return '<div class="hands">'+HANDS.map(h=>'<button data-h
 function slots(vals,editable=false){return '<div class="rounds">'+[0,1,2].map(i=>'<div class="slot '+(editable&&i===selectIdx?'current':'')+'" '+(editable?'data-slot="'+i+'"':'')+'><small>'+['最初の手','ダブル用','ラスト用'][i]+'</small><strong>'+(EM[vals[i]]||'？')+'</strong><small>'+(JN[vals[i]]||'えらぶ')+'</small></div>').join('')+'</div>'}
 function currentChoice(){return handButtons()+(selectedHand?'<p class="notice">えらんだ手：'+EM[selectedHand]+' '+JN[selectedHand]+'</p>':'<p class="subtle">手をひとつえらんでね。</p>')}
 function playerHistory(p){return (p.results||[]).map((r,i)=>'<div class="row entry"><b>'+STAGES[i]+'</b><span>'+EM[p.picks[i]]+' 対 '+EM[state.revealed[i]]+'　'+RE[r]+'</span></div>').join('')}
+function latestResult(p){
+ const i=(p.results||[]).length-1;if(i<0)return '';
+ const r=p.results[i],label=RE[r];if(!label)return '';
+ const own=p.picks[i],other=state.revealed[i];
+ return '<section class="outcome outcome-'+r+'" aria-label="'+STAGES[i]+'の結果"><p class="outcome-stage">'+STAGES[i]+'の結果</p><div class="outcome-title">'+label+'！</div><div class="versus"><div><span>'+EM[own]+'</span><small>あなた</small></div><b>vs</b><div><span>'+EM[other]+'</span><small>スタッフ</small></div></div>'+(p.prize?'<div class="outcome-award">'+(p.prize==='win'?'🏆 ':'')+PR[p.prize]+' 獲得！</div>':'')+'</section>'
+}
 function prize(p){return p&&p.prize?'<div class="panel '+(p.prize==='win'?'win':'')+'"><p class="result">'+(p.prize==='win'?'🏆 ':p.prize==='draw'?'🤝 ':'🎁 ')+PR[p.prize]+'！</p><p>第'+p.game+'大会　'+(p.claimed?'交換済み':'スタッフに見せてね')+'</p><div class="code">'+esc(p.code)+'</div><p>'+ (p.claimed?'ありがとう！':'景品の交換は1回だけ')+'</p></div>':''}
 function paint(){
  tag.textContent=(state.phase==='rescue'?STAGES[state.revealed.length]+'受付中':(phase[state.phase]||'開催準備中'))+(state.id?' • 第'+state.id+'大会':'')+(synced?'':' • 通信確認中');
  if(!lastError)toast.textContent='';
  if(host){if(!token){content.innerHTML='<div class="panel"><h2>スタッフ専用</h2><p>スタッフ専用リンクから開いてください。</p><button class="quiet" id="login">接続を再確認</button></div>';$('#login').onclick=()=>staffLogin('');return}
  let html='<div class="panel"><div class="row"><h2>開催管理</h2><b>参加 '+state.entries+'人</b></div>';
- if((state.phase==='waiting'||state.phase==='ended')&&state.id<3){html+='<p>最初の手・ダブルチャンス・ラストチャンスの手を決めてください。受付開始後は変更できません。</p>'+slots(picks,true)+handButtons()+'<button class="primary" id="open" '+(picks.filter(Boolean).length===3&&synced&&!busy?'':'disabled')+'>受付開始</button>'}
+ if((state.phase==='waiting'||state.phase==='ended')&&state.id<(state.maxGames||3)){html+='<p>最初の手・ダブルチャンス・ラストチャンスの手を決めてください。受付開始後は変更できません。</p>'+slots(picks,true)+handButtons()+'<button class="primary" id="open" '+(picks.filter(Boolean).length===3&&synced&&!busy?'':'disabled')+'>受付開始</button>'}
  else if(state.phase==='open')html+='<p>お客様の参加を受付中。参加者の手は見えません。</p><button class="primary" id="lock" '+(synced&&!busy?'':'disabled')+'>受付締切・ゲーム開始</button>';
  else if(state.phase==='locked'||state.phase==='rescue'){const stage=state.revealed.length;html+='<h3>'+STAGES[stage]+'</h3><p>登録済みの手を発表します。</p>'+slots(state.revealed)+(state.phase==='rescue'?'<p><b>チャンス対象 '+(state.eligible||0)+'人 ／ 手を選択済み '+(state.selected||0)+'人</b></p><p class="subtle">未選択のまま発表すると、その人は前回の結果の賞になります。</p>':'')+'<button class="primary" id="reveal" '+(synced&&!busy?'':'disabled')+'>じゃんけんぽん！</button>'}
- else html+='<h3>本日3大会終了</h3>';
+ else html+='<h3>本日の開催枠終了</h3>';
  html+='</div><div class="panel"><h2>景品交換</h2><div class="row">'+Object.keys(PR).map(k=>'<b>'+PR[k]+' '+(state.counts?.[k]||0)+'</b>').join('')+'</div><label>引換番号で検索</label><input id="filter" value="'+esc(filter)+'" placeholder="お客様画面の番号"><div id="prizes"></div></div><div class="panel"><a href="/wall" target="_blank" rel="noopener">会場モニターを開く ↗</a></div>';content.innerHTML=html;
  for(let a of ['open','lock','reveal'])if($('#'+a))$('#'+a).onclick=()=>command(a,a==='open'?{hands:picks}:a==='reveal'?{stage:state.revealed.length}:{});
  $('#filter').oninput=e=>{filter=e.target.value;renderClaims()};renderClaims();
@@ -38,7 +44,8 @@ function paint(){
  else{const p=state.player;let html='';
  if(p){
   const stage=state.revealed.length,eligible=state.mode==='sequential'&&state.phase==='rescue'&&!p.prize;
-  html+='<div class="panel"><h2>'+(p.prize?'結果発表！':eligible?STAGES[stage]:'エントリー完了！')+'</h2>'+playerHistory(p);
+  html+=latestResult(p);
+  html+='<div class="panel"><h2>'+(p.prize?'結果発表！':eligible?STAGES[stage]:'エントリー完了！')+'</h2>'+(p.results.length>1?'<details class="result-history"><summary>これまでの結果</summary>'+playerHistory(p)+'</details>':'');
   if(!p.prize){
    if(eligible&&p.picks.length===stage){const prev=p.results.at(-1);html+='<p class="notice">'+(prev==='draw'?'もう1回あいこで勝ち賞！':prev==='loss'&&p.results.length===2&&p.results[0]==='loss'?'もう1回負けたら勝ち賞！':'まだ勝ち賞のチャンス！')+'</p>'+currentChoice()+'<button class="primary" id="pick" '+(selectedHand&&synced&&!busy?'':'disabled')+'>この手で決定</button>'}
    else{html+='<div class="big">'+(EM[p.picks.at(-1)]||'？')+'</div><p class="notice">手を決めたよ！スタッフの発表を待とう。</p>'}

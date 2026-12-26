@@ -31,6 +31,7 @@ jobs:
           node test/contract.mjs
           node test/production-auth.mjs
           node test/clock.mjs
+          node test/extension.mjs
           for f in index.html app.js style.css clock.js; do cmp public/"$f" ../production/janken/"$f"; done
       - name: Deploy dedicated Janken Worker only
         env:

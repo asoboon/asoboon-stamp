@@ -39,7 +39,14 @@ export class JankenRoom extends DurableObject{
  all(q,...p){return this.sql.exec(q,...p).toArray()} get(q,...p){return this.all(q,...p)[0]} m(k){return Number(this.get('SELECT v FROM meta WHERE k=?',k)?.v||0)} set(k,v){this.sql.exec('UPDATE meta SET v=? WHERE k=?',String(v),k)}
  budget(k,cap){let n=this.get('SELECT n FROM budget WHERE k=?',k)?.n||0;if(n>=cap)fail(429,'budget');this.sql.exec('INSERT INTO budget VALUES(?,1) ON CONFLICT(k) DO UPDATE SET n=n+1',k)}
  game(id=this.m('current')){return this.get('SELECT * FROM games WHERE id=?',id)}
- public(){const g=this.game(),id=g?.id||0;return {day:this.get("SELECT v FROM meta WHERE k='day'")?.v||day(),id,phase:g?.phase||'waiting',mode:g?.mode||'sequential',seq:this.m('seq'),revealed:g?JSON.parse(g.revealed):[],commitment:g?.commitment||null,nonce:g?.phase==='ended'&&JSON.parse(g.revealed).length===3?g.nonce:null,entries:id?Number(this.get('SELECT count(*) n FROM players WHERE game=?',id).n):0}}
+ // One-day extension only for the three small staff test tournaments. Keep IDs, prizes,
+ // prior claims, and every daily request/connection budget intact. No reset/delete endpoint.
+ maxGames(g=this.game()){
+  if(day()!=='2026-12-26'||!g||g.id<3||g.id===3&&g.phase!=='ended')return 3;
+  if(this.testExtension===undefined)this.testExtension=Number(this.get('SELECT count(*) n FROM (SELECT 1 FROM players WHERE game<=3 LIMIT 31)').n)<=30;
+  return this.testExtension?6:3
+ }
+ public(){const g=this.game(),id=g?.id||0;return {day:this.get("SELECT v FROM meta WHERE k='day'")?.v||day(),id,maxGames:this.maxGames(g),phase:g?.phase||'waiting',mode:g?.mode||'sequential',seq:this.m('seq'),revealed:g?JSON.parse(g.revealed):[],commitment:g?.commitment||null,nonce:g?.phase==='ended'&&JSON.parse(g.revealed).length===3?g.nonce:null,entries:id?Number(this.get('SELECT count(*) n FROM players WHERE game=?',id).n):0}}
  player(p){return p?{game:p.game,code:p.code,picks:JSON.parse(p.picks),results:JSON.parse(p.result),prize:p.prize,claimed:!!p.claimed}:null}
  snapshot(a){const s=this.public();
  if(a?.role==='player'){s.player=this.player(this.get('SELECT * FROM players WHERE game=? AND sub=?',s.id,a.sub));s.history=this.all('SELECT * FROM players WHERE sub=? AND prize IS NOT NULL ORDER BY game DESC',a.sub).map(p=>this.player(p))}
@@ -68,7 +75,7 @@ export class JankenRoom extends DurableObject{
 
  if(a.role!=='host')fail(403,'role');if(typeof x.commandId!=='string'||!/^[-\w]{8,100}$/.test(x.commandId))fail(400,'id');const prev=this.get('SELECT * FROM commands WHERE id=?',x.commandId);if(prev){if(prev.actor!==a.sub||prev.act!==action)fail(409,'duplicate');return}
  if(action!=='claim'&&x.seq!==this.m('seq'))fail(409,'stale');
- if(action==='open'){if(id>=3||g&&g.phase!=='ended')fail(409,'active');this.sql.exec('INSERT INTO games(id,phase,hands,nonce,commitment,revealed,mode) VALUES(?,?,?,?,?,?,?)',id+1,'open',JSON.stringify(x.hands),candidate.n,candidate.c,'[]','sequential');this.set('current',id+1);notify=true}
+ if(action==='open'){if(id>=this.maxGames(g)||g&&g.phase!=='ended')fail(409,'active');this.sql.exec('INSERT INTO games(id,phase,hands,nonce,commitment,revealed,mode) VALUES(?,?,?,?,?,?,?)',id+1,'open',JSON.stringify(x.hands),candidate.n,candidate.c,'[]','sequential');this.set('current',id+1);notify=true}
  else if(action==='lock'){if(!g||g.phase!=='open')fail(409,'phase');this.sql.exec("UPDATE games SET phase='locked' WHERE id=?",id);notify=true}
  else if(action==='reveal'){
   if(!g||!(g.phase==='locked'||g.mode==='sequential'&&g.phase==='rescue'))fail(409,'phase');const shown=JSON.parse(g.revealed);if(shown.length>=3)fail(409,'ended');const stage=shown.length;
