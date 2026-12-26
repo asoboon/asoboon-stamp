@@ -69,3 +69,24 @@ button.primary:disabled{background:#d4dfd8;color:#4b5d54;border-color:#cedad2;bo
 .customer .hands .hand-art{width:100px;max-width:none;flex-shrink:0}
 .customer .versus .hand-art{max-width:106px}
 @media(max-width:360px){.customer .hands .hand-art{max-width:100px;width:100px}}
+
+/* V4: two-screen operation, result-first visual hierarchy, archived exchange management. */
+.customer .countdown{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:10px;padding:10px 12px}
+.customer .countdown>span{font-size:15px;text-align:left}.customer .countdown strong{font-size:clamp(36px,12vw,53px)}
+.customer .countdown small{grid-column:1/-1;font-size:12px}
+.customer .outcome{padding:12px 8px;border-radius:20px;margin-top:13px}
+.customer .outcome-title{font-size:clamp(61px,17vw,82px);line-height:1.1;margin:3px 0 4px}
+.customer .outcome-stage{font-size:13px}.customer .result-cheer{font-size:14px;margin:4px 0 10px}
+.customer .versus{gap:6px;max-width:480px}
+.customer .versus .hand-tile{padding:7px 1px 6px}
+.customer .versus .hand-tile small{font-size:15px}
+.customer .versus .hand-art{max-width:150px;width:100%;margin:3px auto 0}
+.customer .versus .hand-tile span{font-size:17px;font-weight:900}
+.customer .result-award{background:#fff;border:1px solid currentColor;border-radius:13px;margin:12px auto 0;padding:10px;font-weight:900;font-size:clamp(19px,6vw,26px);max-width:260px}
+.history-panel summary{cursor:pointer;font-size:14px;color:#476c59;font-weight:800}
+.history-panel{background:#f7fbf8;margin-top:13px}
+.past-result{display:flex;justify-content:space-between;gap:8px;border-top:1px solid #d7e8df;margin-top:8px;padding:8px 3px}
+.past-result small{font-size:12px;color:#587060}
+@media(max-width:360px){.customer .outcome-title{font-size:59px}.customer .versus .hand-art{max-width:126px}}
+
+.host-results{background:#f5faf8;border:1px solid #dce9e3;border-radius:14px;padding:12px;margin:0 0 12px}.host-results h3{font-size:15px;margin:0 0 8px}.host-result-counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.host-result-counts>div{border:1px solid;border-radius:10px;padding:8px;text-align:center}.host-result-counts strong{display:block;font-size:24px;line-height:1.2}.host-result-counts small{font-size:12px}.host-result-win{background:#fff4c8;color:#775000}.host-result-draw{background:#dff8ed;color:#12654f}.host-result-loss{background:#e8ecff;color:#314b92}

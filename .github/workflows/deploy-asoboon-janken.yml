@@ -33,6 +33,8 @@ jobs:
           node test/clock.mjs
           node test/extension.mjs
           node test/countdown.mjs
+          git cat-file -e 1765f18a03fa2aeb1e6939ca049b8f06edce40a1^{commit} || git fetch --no-tags --depth=1 origin 1765f18a03fa2aeb1e6939ca049b8f06edce40a1
+          node test/migration-rollover.mjs
           for f in index.html app.js style.css clock.js; do cmp public/"$f" ../production/janken/"$f"; done
       - name: Deploy dedicated Janken Worker only
         env:

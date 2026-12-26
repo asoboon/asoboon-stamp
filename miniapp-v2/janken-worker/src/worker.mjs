@@ -12,6 +12,8 @@ const json=(x,status=200,headers={})=>Response.json(x,{status,headers:{'Cache-Co
 const fail=(status,code)=>{throw Object.assign(Error(code),{status})};
 const day=()=>new Date(Date.now()+32400000).toISOString().slice(0,10);
 const proto='janken-v1';
+// Keep the original JST-day request caps; reserve actual capacity for a full new event.
+const LIMITS={auth:1800,status:5000,connections:2400,api:7500,playerApi:7200},OPEN_RESERVE={auth:300,status:300,connections:600,api:1200};
 async function body(r){let t=await r.text();if(t.length>12000)fail(413,'body');try{return t?JSON.parse(t):{}}catch{fail(400,'body')}}
 async function line(token,env){
  if(typeof token!=='string'||token.length<20||token.length>8192)return null;
@@ -28,6 +30,7 @@ export class JankenRoom extends DurableObject{
  'CREATE TABLE IF NOT EXISTS games(id INTEGER PRIMARY KEY,phase TEXT NOT NULL,hands TEXT NOT NULL,nonce TEXT NOT NULL,commitment TEXT NOT NULL,revealed TEXT NOT NULL)',
  'CREATE TABLE IF NOT EXISTS players(game INTEGER NOT NULL,sub TEXT NOT NULL,code TEXT UNIQUE NOT NULL,picks TEXT NOT NULL,result TEXT NOT NULL,prize TEXT,claimed INTEGER DEFAULT 0,PRIMARY KEY(game,sub))',
  'CREATE INDEX IF NOT EXISTS players_sub ON players(sub)',
+ 'CREATE INDEX IF NOT EXISTS players_sub_game ON players(sub,game DESC)',
  'CREATE INDEX IF NOT EXISTS players_prize ON players(game,prize)',
  'CREATE TABLE IF NOT EXISTS tickets(hash TEXT PRIMARY KEY,auth TEXT NOT NULL,expires INTEGER NOT NULL)',
  'CREATE TABLE IF NOT EXISTS commands(id TEXT PRIMARY KEY,actor TEXT NOT NULL,act TEXT NOT NULL,game INTEGER NOT NULL)',
@@ -35,49 +38,51 @@ export class JankenRoom extends DurableObject{
  ])this.sql.exec(q);
  if(!this.all('PRAGMA table_info(games)').some(c=>c.name==='mode'))this.sql.exec("ALTER TABLE games ADD COLUMN mode TEXT NOT NULL DEFAULT 'legacy'");
  if(!this.all('PRAGMA table_info(games)').some(c=>c.name==='closes_at'))this.sql.exec("ALTER TABLE games ADD COLUMN closes_at INTEGER");
+ // Existing games retain redeemable codes; every newly opened game is result-only.
+ if(!this.all('PRAGMA table_info(games)').some(c=>c.name==='exchange_enabled'))this.sql.exec("ALTER TABLE games ADD COLUMN exchange_enabled INTEGER NOT NULL DEFAULT 1");
  this.sql.exec("INSERT OR IGNORE INTO meta VALUES ('current','0'),('seq','0')");ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping','pong'))
  })}
  all(q,...p){return this.sql.exec(q,...p).toArray()} get(q,...p){return this.all(q,...p)[0]} m(k){return Number(this.get('SELECT v FROM meta WHERE k=?',k)?.v||0)} set(k,v){this.sql.exec('UPDATE meta SET v=? WHERE k=?',String(v),k)}
  budget(k,cap){let n=this.get('SELECT n FROM budget WHERE k=?',k)?.n||0;if(n>=cap)fail(429,'budget');this.sql.exec('INSERT INTO budget VALUES(?,1) ON CONFLICT(k) DO UPDATE SET n=n+1',k)}
  game(id=this.m('current')){return this.get('SELECT * FROM games WHERE id=?',id)}
- // One-day extension only for the three small staff test tournaments. Keep IDs, prizes,
- // prior claims, and every daily request/connection budget intact. No reset/delete endpoint.
- maxGames(g=this.game()){
-  if(day()!=='2026-12-26'||!g||g.id<3||g.id===3&&g.phase!=='ended')return 3;
-  if(this.testExtension===undefined)this.testExtension=Number(this.get('SELECT count(*) n FROM (SELECT 1 FROM players WHERE game<=3 LIMIT 31)').n)<=30;
-  return this.testExtension?6:3
- }
- public(){const g=this.game(),id=g?.id||0;return {day:this.get("SELECT v FROM meta WHERE k='day'")?.v||day(),id,maxGames:this.maxGames(g),phase:g?.phase||'waiting',mode:g?.mode==='legacy'?'legacy':'sequential',format:g?.mode||'single',nextFormat:'single',closesAt:g?.phase==='open'?g.closes_at||null:null,serverNow:Date.now(),seq:this.m('seq'),revealed:g?JSON.parse(g.revealed):[],commitment:g?.commitment||null,nonce:g?.phase==='ended'&&JSON.parse(g.revealed).length===(g.mode==='single'?1:3)?g.nonce:null,entries:id?Number(this.get('SELECT count(*) n FROM players WHERE game=?',id).n):0}}
- player(p){return p?{game:p.game,code:p.code,picks:JSON.parse(p.picks),results:JSON.parse(p.result),prize:p.prize,claimed:!!p.claimed}:null}
- snapshot(a){const s=this.public();
- if(a?.role==='player'){s.player=this.player(this.get('SELECT * FROM players WHERE game=? AND sub=?',s.id,a.sub));s.history=this.all('SELECT * FROM players WHERE sub=? AND prize IS NOT NULL ORDER BY game DESC',a.sub).map(p=>this.player(p))}
- if(a?.role==='host'){s.prizes=this.all('SELECT game,code,prize,claimed FROM players WHERE prize IS NOT NULL ORDER BY game DESC,claimed,code');s.eligible=s.id?Number(this.get('SELECT count(*) n FROM players WHERE game=? AND prize IS NULL',s.id).n):0;s.selected=s.id?Number(this.get('SELECT count(*) n FROM players WHERE game=? AND prize IS NULL AND json_array_length(picks)>?',s.id,s.revealed.length).n):0;s.counts=Object.fromEntries(this.all('SELECT prize,count(*) n FROM players WHERE game=? AND prize IS NOT NULL GROUP BY prize',s.id).map(x=>[x.prize,x.n]));}
+ entries(id){if(!id)return 0;if(this.entryCache?.id!==id)this.entryCache={id,n:Number(this.get('SELECT count(*) n FROM players WHERE game=?',id).n)};return this.entryCache.n}
+ legacyPrizes(){return this.legacyPrizeCache??=this.all('SELECT p.game,p.code,p.prize,p.claimed FROM games g JOIN players p ON p.game=g.id WHERE g.exchange_enabled=1 AND p.prize IS NOT NULL ORDER BY p.game DESC,p.claimed,p.code')}
+ counts(id,seq){if(!id)return {};if(this.countCache?.id!==id||this.countCache?.seq!==seq)this.countCache={id,seq,value:Object.fromEntries(this.all('SELECT prize,count(*) n FROM players WHERE game=? AND prize IS NOT NULL GROUP BY prize',id).map(x=>[x.prize,x.n]))};return this.countCache.value}
+
+ availableToOpen(){const used=Object.fromEntries(this.all('SELECT k,n FROM budget').map(x=>[x.k,x.n]));return Object.entries(OPEN_RESERVE).every(([k,n])=>(used[k]||0)+n<=(k==='api'?LIMITS.playerApi:LIMITS[k]))}
+ public(){const g=this.game(),id=g?.id||0,canOpen=(!g||g.phase==='ended')&&this.availableToOpen();return {day:this.get("SELECT v FROM meta WHERE k='day'")?.v||day(),id,canOpen,maxGames:id+(canOpen?1:0),phase:g?.phase||'waiting',mode:g?.mode==='legacy'?'legacy':'sequential',format:g?.mode||'single',nextFormat:'single',closesAt:g?.phase==='open'?g.closes_at||null:null,serverNow:Date.now(),seq:this.m('seq'),revealed:g?JSON.parse(g.revealed):[],commitment:g?.commitment||null,nonce:g?.phase==='ended'&&JSON.parse(g.revealed).length===(g.mode==='single'?1:3)?g.nonce:null,entries:this.entries(id)}}
+ player(p){return p?{game:p.game,picks:JSON.parse(p.picks),results:JSON.parse(p.result),prize:p.prize,...(p.exchange_enabled?{code:p.code,claimed:!!p.claimed}:{})}:null}
+ snapshot(a,pub=this.public()){const s={...pub};
+ if(a?.role==='player'){s.player=this.player(this.get('SELECT p.*,g.exchange_enabled FROM players p JOIN games g ON g.id=p.game WHERE p.game=? AND p.sub=?',s.id,a.sub));s.history=this.all('SELECT p.*,g.exchange_enabled FROM players p JOIN games g ON g.id=p.game WHERE p.sub=? AND p.prize IS NOT NULL ORDER BY p.game DESC LIMIT 10',a.sub).map(p=>this.player(p))}
+ if(a?.role==='host'){s.prizes=this.legacyPrizes();if(s.format==='single'){s.eligible=s.phase==='ended'?0:s.entries;s.selected=s.phase==='ended'?0:s.entries;s.counts=s.phase==='ended'?this.counts(s.id,s.seq):{}}else{s.eligible=s.id?Number(this.get('SELECT count(*) n FROM players WHERE game=? AND prize IS NULL',s.id).n):0;s.selected=s.id?Number(this.get('SELECT count(*) n FROM players WHERE game=? AND prize IS NULL AND json_array_length(picks)>?',s.id,s.revealed.length).n):0;s.counts=Object.fromEntries(this.all('SELECT prize,count(*) n FROM players WHERE game=? AND prize IS NOT NULL GROUP BY prize',s.id).map(x=>[x.prize,x.n]));}}
+
  return s}
  bump(){this.set('seq',this.m('seq')+1)}
- broadcast(){const pub=this.public();let host=null;for(const ws of this.ctx.getWebSockets()){try{const a=ws.deserializeAttachment();if(a?.exp&&a.exp<=Date.now()){ws.close(1008,'expired');continue}const state=a?.role==='host'?(host??=this.snapshot(a)):a?.role==='player'?this.snapshot(a):pub;ws.send(JSON.stringify({type:'state',state}))}catch{}}}
+ broadcast(){const pub=this.public();let host=null;for(const ws of this.ctx.getWebSockets()){try{const a=ws.deserializeAttachment();if(a?.exp&&a.exp<=Date.now()){ws.close(1008,'expired');continue}const state=a?.role==='host'?(host??=this.snapshot(a,pub)):a?.role==='player'?this.snapshot(a,pub):pub;ws.send(JSON.stringify({type:'state',state}))}catch{}}}
  // Existing participant state is sent only to their session, never an aggregate of hands.
  personal(a){for(const ws of this.ctx.getWebSockets())try{const h=ws.deserializeAttachment();if(h?.exp&&h.exp<=Date.now()){ws.close(1008,'expired');continue}if(h?.role==='player'&&h?.sub===a.sub)ws.send(JSON.stringify({type:'state',state:this.snapshot(h)}));if(h?.role==='host')ws.send(JSON.stringify({type:'state',state:this.snapshot(h)}))}catch{}}
  async earlierAlarm(t){const a=await this.ctx.storage.getAlarm();if(a===null||a>t)await this.ctx.storage.setAlarm(t)}
- async fetch(r){try{const u=new URL(r.url),action=u.pathname.split('/').at(-1),a=JSON.parse(r.headers.get('x-janken-auth')||'null');const d=r.headers.get('x-janken-day');if(d)this.sql.exec("INSERT OR IGNORE INTO meta VALUES ('day',?)",d);if(action==='auth-budget'){this.budget('auth',1800);return json({ok:true})}
- if(action==='status'){this.budget('status',5000);return json(this.public())}
+ async fetch(r){try{const u=new URL(r.url),action=u.pathname.split('/').at(-1),a=JSON.parse(r.headers.get('x-janken-auth')||'null');const d=r.headers.get('x-janken-day');if(d)this.sql.exec("INSERT OR IGNORE INTO meta VALUES ('day',?)",d);if(action==='auth-budget'){this.budget('auth',LIMITS.auth);return json({ok:true})}
+ if(action==='status'){this.budget('status',LIMITS.status);return json(this.public())}
  if(action==='ws'){
   let role=null;const raw=r.headers.get('x-janken-ticket');if(raw){const h=await hash(raw);this.ctx.storage.transactionSync(()=>{const t=this.get('SELECT * FROM tickets WHERE hash=?',h);if(!t||t.expires<Date.now())fail(401,'ticket');role=JSON.parse(t.auth);if(role.origin!==r.headers.get('x-janken-origin'))fail(401,'ticket_origin');this.sql.exec('DELETE FROM tickets WHERE hash=?',h)})}
-  if(this.ctx.getWebSockets().length>=340)fail(429,'connections');this.budget('connections',2400);
+  if(this.ctx.getWebSockets().length>=340)fail(429,'connections');this.budget('connections',LIMITS.connections);
   const [client,server]=Object.values(new WebSocketPair());this.ctx.acceptWebSocket(server);server.serializeAttachment(role||{role:'public'});server.send(JSON.stringify({type:'state',state:this.snapshot(role)}));return new Response(null,{status:101,webSocket:client,headers:{'Sec-WebSocket-Protocol':proto}})
  }
- if(!a||a.exp<=Date.now()||a.day!==day())fail(401,'session');this.budget('api',7500);
+ if(!a||a.exp<=Date.now()||a.day!==day())fail(401,'session');this.budget('api',a.role==='host'?LIMITS.api:LIMITS.playerApi);
  if(action==='snapshot')return json(this.snapshot(a));
  if(action==='ticket'){const t=random(),h=await hash(t);this.ctx.storage.transactionSync(()=>{this.sql.exec('DELETE FROM tickets WHERE expires<?',Date.now());this.sql.exec('INSERT INTO tickets VALUES(?,?,?)',h,JSON.stringify(a),Date.now()+30000)});return json({ticket:t})}
  const x=await body(r);let notify=false,personal=false,claimedSub=null;
  let candidate=null;if(action==='open'){if(!HANDS.includes(x.hand))fail(400,'hand');const hands=[x.hand],n=random(),duration=x.durationMinutes??null;if(duration!==null&&![1,2,3,5,10].includes(duration))fail(400,'duration');candidate={hands,n,c:await hash(JSON.stringify(hands)+':'+n),closesAt:duration===null?null:Date.now()+duration*60000}}
  this.ctx.storage.transactionSync(()=>{
  const g=this.game(),id=g?.id||0;
- if(action==='enter'){if(a.role!=='player')fail(403,'role');if(!g||x.game!==id)fail(409,'game_changed');const picks=g.mode==='legacy'?(validPlayerHands(x.hands)?x.hands:null):(HANDS.includes(x.hand)?[x.hand]:null);if(!picks)fail(400,'hand');const old=this.get('SELECT * FROM players WHERE game=? AND sub=?',id,a.sub);if(old){const prior=JSON.parse(old.picks);if(g.mode==='legacy'?old.picks!==JSON.stringify(picks):prior[0]!==picks[0])fail(409,'already_entered');return}if(g.phase!=='open'||g.closes_at&&Date.now()>=g.closes_at)fail(409,'closed');if(Number(this.get('SELECT count(*) n FROM players WHERE game=?',id).n)>=300)fail(429,'full');let code;do{code=random().slice(0,10)}while(this.get('SELECT 1 FROM players WHERE code=?',code));this.sql.exec('INSERT INTO players(game,sub,code,picks,result) VALUES(?,?,?,?,?)',id,a.sub,code,JSON.stringify(picks),'[]');personal=true;return}
+ if(action==='enter'){if(a.role!=='player')fail(403,'role');if(!g||x.game!==id)fail(409,'game_changed');const picks=g.mode==='legacy'?(validPlayerHands(x.hands)?x.hands:null):(HANDS.includes(x.hand)?[x.hand]:null);if(!picks)fail(400,'hand');const old=this.get('SELECT * FROM players WHERE game=? AND sub=?',id,a.sub);if(old){const prior=JSON.parse(old.picks);if(g.mode==='legacy'?old.picks!==JSON.stringify(picks):prior[0]!==picks[0])fail(409,'already_entered');return}if(g.phase!=='open'||g.closes_at&&Date.now()>=g.closes_at)fail(409,'closed');if(this.entries(id)>=300)fail(429,'full');let code;if(g.exchange_enabled){do{code=random().slice(0,10)}while(this.get('SELECT 1 FROM players WHERE code=?',code))}else code='result:'+id+':'+a.sub; // internal UNIQUE row key only, never returned/redeemable
+ this.sql.exec('INSERT INTO players(game,sub,code,picks,result) VALUES(?,?,?,?,?)',id,a.sub,code,JSON.stringify(picks),'[]');this.entryCache=null;personal=true;return}
  if(action==='pick'){if(a.role!=='player')fail(403,'role');if(!g||g.mode!=='sequential'||x.game!==id||!HANDS.includes(x.hand)||!Number.isInteger(x.stage))fail(400,'hand');const shown=JSON.parse(g.revealed),p=this.get('SELECT * FROM players WHERE game=? AND sub=?',id,a.sub);if(!p)fail(403,'not_entered');const picks=JSON.parse(p.picks);if(x.stage>=1&&x.stage<picks.length){if(picks[x.stage]!==x.hand)fail(409,'already_selected');return}if(p.prize||g.phase!=='rescue'||x.stage!==shown.length||x.stage!==picks.length||x.stage<1||x.stage>=3)fail(409,'not_eligible');picks.push(x.hand);this.sql.exec('UPDATE players SET picks=? WHERE game=? AND sub=?',JSON.stringify(picks),id,a.sub);personal=true;return}
 
  if(a.role!=='host')fail(403,'role');if(typeof x.commandId!=='string'||!/^[-\w]{8,100}$/.test(x.commandId))fail(400,'id');const prev=this.get('SELECT * FROM commands WHERE id=?',x.commandId);if(prev){if(prev.actor!==a.sub||prev.act!==action)fail(409,'duplicate');return}
  if(action!=='claim'&&x.seq!==this.m('seq'))fail(409,'stale');
- if(action==='open'){if(id>=this.maxGames(g)||g&&g.phase!=='ended')fail(409,'active');this.sql.exec('INSERT INTO games(id,phase,hands,nonce,commitment,revealed,mode,closes_at) VALUES(?,?,?,?,?,?,?,?)',id+1,'open',JSON.stringify(candidate.hands),candidate.n,candidate.c,'[]','single',candidate.closesAt);this.set('current',id+1);notify=true}
+ if(action==='open'){if(g&&g.phase!=='ended')fail(409,'active');if(!this.availableToOpen())fail(429,'budget');this.sql.exec('INSERT INTO games(id,phase,hands,nonce,commitment,revealed,mode,closes_at,exchange_enabled) VALUES(?,?,?,?,?,?,?,?,0)',id+1,'open',JSON.stringify(candidate.hands),candidate.n,candidate.c,'[]','single',candidate.closesAt);this.set('current',id+1);this.entryCache=null;this.countCache=null;notify=true}
  else if(action==='lock'){if(!g||g.phase!=='open')fail(409,'phase');this.sql.exec("UPDATE games SET phase='locked' WHERE id=?",id);notify=true}
  else if(action==='reveal'){
   if(!g||!(g.phase==='locked'||g.mode==='sequential'&&g.phase==='rescue'))fail(409,'phase');const shown=JSON.parse(g.revealed);if(shown.length>=3)fail(409,'ended');const stage=shown.length;
@@ -89,9 +94,9 @@ export class JankenRoom extends DurableObject{
   }
   const unresolved=Number(this.get('SELECT count(*) n FROM players WHERE game=? AND prize IS NULL',id).n);
   const phase=g.mode==='single'||shown.length===3||g.mode==='sequential'&&unresolved===0?'ended':g.mode==='legacy'?'locked':'rescue';
-  this.sql.exec('UPDATE games SET revealed=?,phase=? WHERE id=?',JSON.stringify(shown),phase,id);notify=true
+  this.sql.exec('UPDATE games SET revealed=?,phase=? WHERE id=?',JSON.stringify(shown),phase,id);if(g.exchange_enabled)this.legacyPrizeCache=null;this.countCache=null;notify=true
  }
- else if(action==='claim'){const p=this.get('SELECT * FROM players WHERE code=?',x.code);if(!p?.prize||p.claimed)fail(409,'not_claimable');this.sql.exec('UPDATE players SET claimed=1 WHERE code=? AND claimed=0',x.code);claimedSub=p.sub}
+ else if(action==='claim'){const p=this.get('SELECT p.* FROM players p JOIN games g ON g.id=p.game WHERE p.code=? AND g.exchange_enabled=1',x.code);if(!p?.prize||p.claimed)fail(409,'not_claimable');this.sql.exec('UPDATE players SET claimed=1 WHERE code=? AND claimed=0',x.code);this.legacyPrizeCache=null;claimedSub=p.sub}
  else fail(404,'action');
  this.sql.exec('INSERT INTO commands VALUES(?,?,?,?)',x.commandId,a.sub,action,id);if(action!=='claim')this.bump();
  });await this.ctx.storage.sync();if(notify){const next=this.game();if(next?.phase==='open'&&next.closes_at)await this.earlierAlarm(next.closes_at);this.broadcast()}else if(claimedSub)this.personal({sub:claimedSub});else if(personal){this.personal(a);await this.earlierAlarm(Date.now()+650)}return json(this.snapshot(a));

@@ -7,17 +7,18 @@ const command=async(act,token,other={},status=200)=>{const x=await api(act,{role
 try{
  const H=(await api('session',{role:'host',body:{role:'host',secret:HOST}})).token;
  const P=(await api('session',{body:{testId:'one-staff-test'}})).token;
- const today=new Date(Date.now()+32400000).toISOString().slice(0,10);
- const max=today==='2026-12-26'?6:3,records=[];
- for(let g=1;g<=max;g++){
+ const records=[];
+ for(let g=1;g<=12;g++){
   const opened=await command('open',H,{hand:'rock'});assert.equal(opened.id,g);
-  const entered=await api('enter',{token:P,body:{game:g,hand:'paper'}});
-  await command('lock',H);const end=await command('reveal',H,{stage:0});assert.equal(end.phase,'ended');assert.equal(end.maxGames,g>=3?max:3);
-  const snap=await api('snapshot',{token:P,method:'GET'});assert.equal(snap.player.prize,'win');records.push({game:g,code:entered.player.code});
-  if(g===1)await command('claim',H,{code:entered.player.code});
+  const entered=await api('enter',{token:P,body:{game:g,hand:'paper'}});assert(!('code' in entered.player));
+  await command('lock',H);const end=await command('reveal',H,{stage:0});assert.equal(end.phase,'ended');assert.equal(end.canOpen,true);assert.deepEqual(end.prizes,[]);
+  const snap=await api('snapshot',{token:P,method:'GET'});assert.equal(snap.player.prize,'win');assert(!('claimed' in snap.player));records.push(g);
  }
- await command('open',H,{hand:'rock'},409);
- const final=await api('snapshot',{token:P,method:'GET'});assert.equal(final.history.length,max);
- for(const record of records){const row=final.history.find(x=>x.game===record.game);assert.equal(row.code,record.code);assert.equal(row.claimed,record.game===1)}
- console.log('PASS',max,'games; existing records and claims intact; extra games only on authorised date and small-test threshold');
+ const final=await api('snapshot',{token:P,method:'GET'});assert.deepEqual(final.history.map(x=>x.game),records.slice(-10).reverse());
+ assert(final.history.every(x=>!('code' in x)&&!('claimed' in x)));
+ // Consume the existing request budget, not a tournament-count limit. The host may finish an active game even when player calls reach the protected limit.
+ const active=await command('open',H,{hand:'rock'});assert.equal(active.id,13);
+ let rejected=false;for(let i=0;i<7500;i++){const r=await mf.dispatchFetch(OP+'/api/snapshot',{headers:{Origin:PUB,Authorization:'Bearer '+P}});if(r.status===429){rejected=true;break}assert.equal(r.status,200);await r.text()}
+ assert(rejected);await command('lock',H);const ended=await command('reveal',H,{stage:0});assert.equal(ended.phase,'ended');assert.equal(ended.canOpen,false);await command('open',H,{hand:'rock'},429);
+ console.log('PASS 13 games, no fixed daily tournament cap, no redemption records, bounded result history, existing usage caps and host finish reserve');
 }finally{await mf.dispose()}
