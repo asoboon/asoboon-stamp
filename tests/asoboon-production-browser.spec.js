@@ -5911,20 +5911,27 @@ test('Bingo public menu has no review code and waits safely for official games',
   expect(sessions).toBe(0);
 });
 
-test('Bingo official mode opens participation without a review code',async({page})=>{
+test('Bingo official mode waits for staff reception and opens without reload or a review code',async({page})=>{
   await page.route('https://static.line-scdn.net/**',r=>r.fulfill({status:200,contentType:'application/javascript',body:''}));
-  await page.route('https://asoboon-bingo-v3-production.asoboon425.workers.dev/**',r=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({day:'2026-12-25',rounds:3,review:false})}));
+  await page.route('https://asoboon-bingo-v3-production.asoboon425.workers.dev/**',r=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({day:'2026-12-25',rounds:3,live:true,review:false})}));
+  let lobby;await page.routeWebSocket('wss://asoboon-bingo-v3-production.asoboon425.workers.dev/**',socket=>{lobby=socket;socket.send(JSON.stringify({type:'lobby',id:'2026-12-25-1',phase:'waiting',seq:0}))});
   await page.goto(BASE+'bingo/');
+  await expect.poll(()=>!!lobby).toBe(true);
+  await expect(page.locator('#enter')).toBeDisabled();
+  lobby.send(JSON.stringify({type:'lobby',id:'2026-12-25-1',phase:'reception',seq:1}));
   await expect(page.locator('#enter')).toBeEnabled();
   await expect(page.locator('#reviewSecret')).toBeHidden();
   await expect(page.locator('#operatorSecret')).toBeHidden();
   await expect(page.locator('#rounds button')).toHaveCount(3);
+  lobby.send(JSON.stringify({type:'lobby',id:'2026-12-25-1',phase:'active',seq:2}));
+  await expect(page.locator('#enter')).toBeDisabled();
 });
 
 
 test('Bingo public test displays a no-prize test and no code',async({page})=>{
   await page.route('https://static.line-scdn.net/**',r=>r.fulfill({status:200,contentType:'application/javascript',body:''}));
   await page.route('https://asoboon-bingo-v3-production.asoboon425.workers.dev/**',r=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({day:'2026-12-25',rounds:1,review:true,publicTest:true})}));
+  await page.routeWebSocket('wss://asoboon-bingo-v3-production.asoboon425.workers.dev/**',socket=>socket.send(JSON.stringify({type:'lobby',id:'2026-12-25-1',phase:'reception',seq:1})));
   await page.goto(BASE+'bingo/');
   await expect(page.locator('#enter')).toBeEnabled();
   await expect(page.locator('#reviewAccess')).toContainText('景品はありません');
@@ -5951,10 +5958,10 @@ test('Bingo touch guidance distinguishes eligible and punched cells without new 
  await page.route('https://static.line-scdn.net/**',r=>r.fulfill({status:200,contentType:'application/javascript',body:'window.liff={init:async()=>{},isLoggedIn:()=>true,getIDToken:()=>"mock"};'}));
  await page.route(origin+'/**',r=>{
    const url=r.request().url();calls++;
-   const data=url.endsWith('/api/calendar')?{day:'2026-12-25',rounds:1,review:false}:url.endsWith('/session')?{ok:true,role:'player',token:'mock',expiresAt:Date.now()+600000}:url.endsWith('/ticket')?{ticket:'mock'}:g;
+   const data=url.endsWith('/api/calendar')?{day:'2026-12-25',rounds:1,live:true,review:false}:url.endsWith('/session')?{ok:true,role:'player',token:'mock',expiresAt:Date.now()+600000}:url.endsWith('/ticket')?{ticket:'mock'}:g;
    return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(data)});
  });
- await page.routeWebSocket('wss://asoboon-bingo-v3-production.asoboon425.workers.dev/**',socket=>{ws=socket;socket.send(JSON.stringify({type:'snapshot',state:g}))});
+ await page.routeWebSocket('wss://asoboon-bingo-v3-production.asoboon425.workers.dev/**',socket=>{if(socket.url().includes('/lobby-ws'))socket.send(JSON.stringify({type:'lobby',id:g.id,phase:'reception',seq:1}));else{ws=socket;socket.send(JSON.stringify({type:'snapshot',state:g}))}});
  await page.goto(BASE+'bingo/');
  await page.locator('#enter').click();
  await expect(page.locator('#tapGuide')).toContainText('ここをおしてね');
@@ -5975,3 +5982,4 @@ test('Bingo touch guidance distinguishes eligible and punched cells without new 
  expect(calls).toBe(baseline);
  await page.screenshot({path:'/tmp/bingo-tap-guide-375.png'});
 });
+
