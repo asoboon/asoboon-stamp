@@ -14,8 +14,8 @@ try{
  const op=await call('open',{origin:OP,token:host,body:{seq:0,commandId:crypto.randomUUID(),hands:['rock','scissors','rock']}});assert(!('hands' in op));assert(!op.nonce);assert.equal(op.revealed.length,0);
  await call('snapshot',{token:host,method:'GET',status:401});await call('snapshot',{origin:OP,token:player,method:'GET',status:401});
  await call('enter',{token:player,body:{game:1,hands:['rock','rock','paper']},status:400});
- await call('enter',{token:player,body:{game:1,hands:['rock','scissors','paper']}});
+ await call('enter',{token:player,body:{game:1,hand:'rock'}});
  const {ticket}=await call('ticket',{token:player});let headers={Origin:PUB,Upgrade:'websocket','Sec-WebSocket-Protocol':'janken-v1, tkt-'+ticket};let w=await mf.dispatchFetch(OP+'/api/ws',{headers});assert.equal(w.status,101);w.webSocket.accept();let r=await mf.dispatchFetch(OP+'/api/ws',{headers});assert.equal(r.status,401);w.webSocket.close(1000,'done');
- const x=await call('snapshot',{token:player,method:'GET'});assert.equal(x.player.picks.length,3);assert(!('prizes' in x));assert.equal(x.revealed.length,0);
+ const x=await call('snapshot',{token:player,method:'GET'});assert.equal(x.player.picks.length,1);assert(!('prizes' in x));assert.equal(x.revealed.length,0);
  console.log('PASS production auth, denied fake users, wrong role/origin, no hidden hand, one-use ticket, unique hands',requests);
 }finally{await mf.dispose()}
