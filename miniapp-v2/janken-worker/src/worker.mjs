@@ -1,0 +1,101 @@
+import {DurableObject} from 'cloudflare:workers';
+import {validHands,validPlayerHands,evaluate} from './rules.mjs';
+const te=new TextEncoder(),enc=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+const dec=s=>Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')+'='.repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));
+const random=()=>enc(crypto.getRandomValues(new Uint8Array(32)));
+const hash=async s=>enc(await crypto.subtle.digest('SHA-256',te.encode(s)));
+const hmac=async(s,x)=>new Uint8Array(await crypto.subtle.sign('HMAC',await crypto.subtle.importKey('raw',te.encode(s),{name:'HMAC',hash:'SHA-256'},false,['sign']),te.encode(x)));
+const same=(a,b)=>a.length===b.length&&a.reduce((n,v,i)=>n|(v^b[i]),0)===0;
+async function sign(secret,o){const a=enc(te.encode(JSON.stringify(o)));return a+'.'+enc(await hmac(secret,a))}
+async function auth(secret,t){try{if(t.length>4096)return null;const [a,b,c]=t.split('.');if(c||!same(dec(b),await hmac(secret,a)))return null;const x=JSON.parse(new TextDecoder().decode(dec(a)));return x.exp>Date.now()&&['host','player'].includes(x.role)?x:null}catch{return null}}
+const json=(x,status=200,headers={})=>Response.json(x,{status,headers:{'Cache-Control':'no-store',...headers}});
+const fail=(status,code)=>{throw Object.assign(Error(code),{status})};
+const day=()=>new Date(Date.now()+32400000).toISOString().slice(0,10);
+const proto='janken-v1';
+async function body(r){let t=await r.text();if(t.length>12000)fail(413,'body');try{return t?JSON.parse(t):{}}catch{fail(400,'body')}}
+async function line(token,env){
+ if(typeof token!=='string'||token.length<20||token.length>8192)return null;
+ const c=new AbortController(),timer=setTimeout(()=>c.abort(),5000);
+ try{const r=await fetch('https://api.line.me/oauth2/v2.1/verify',{method:'POST',redirect:'manual',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({id_token:token,client_id:env.LIFF_CHANNEL_ID}),signal:c.signal});
+ if(!r.ok)return null;const p=await r.json();
+ if(p.iss!=='https://access.line.me'||String(p.aud)!==env.LIFF_CHANNEL_ID||!/^[U][a-f0-9]{32}$/.test(p.sub)||!Number.isFinite(p.exp)||p.exp*1000<=Date.now())return null;
+ return enc(await hmac(env.SESSION_SECRET,'janken:'+p.sub))}finally{clearTimeout(timer)}
+}
+export class JankenRoom extends DurableObject{
+ constructor(ctx,env){super(ctx,env);this.ctx=ctx;this.env=env;this.sql=ctx.storage.sql;ctx.blockConcurrencyWhile(async()=>{
+ for(const q of [
+ 'CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY,v TEXT NOT NULL)',
+ 'CREATE TABLE IF NOT EXISTS games(id INTEGER PRIMARY KEY,phase TEXT NOT NULL,hands TEXT NOT NULL,nonce TEXT NOT NULL,commitment TEXT NOT NULL,revealed TEXT NOT NULL)',
+ 'CREATE TABLE IF NOT EXISTS players(game INTEGER NOT NULL,sub TEXT NOT NULL,code TEXT UNIQUE NOT NULL,picks TEXT NOT NULL,result TEXT NOT NULL,prize TEXT,claimed INTEGER DEFAULT 0,PRIMARY KEY(game,sub))',
+ 'CREATE INDEX IF NOT EXISTS players_sub ON players(sub)',
+ 'CREATE INDEX IF NOT EXISTS players_prize ON players(game,prize)',
+ 'CREATE TABLE IF NOT EXISTS tickets(hash TEXT PRIMARY KEY,auth TEXT NOT NULL,expires INTEGER NOT NULL)',
+ 'CREATE TABLE IF NOT EXISTS commands(id TEXT PRIMARY KEY,actor TEXT NOT NULL,act TEXT NOT NULL,game INTEGER NOT NULL)',
+ 'CREATE TABLE IF NOT EXISTS budget(k TEXT PRIMARY KEY,n INTEGER NOT NULL)'
+ ])this.sql.exec(q);
+ this.sql.exec("INSERT OR IGNORE INTO meta VALUES ('current','0'),('seq','0')");ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping','pong'))
+ })}
+ all(q,...p){return this.sql.exec(q,...p).toArray()} get(q,...p){return this.all(q,...p)[0]} m(k){return Number(this.get('SELECT v FROM meta WHERE k=?',k)?.v||0)} set(k,v){this.sql.exec('UPDATE meta SET v=? WHERE k=?',String(v),k)}
+ budget(k,cap){let n=this.get('SELECT n FROM budget WHERE k=?',k)?.n||0;if(n>=cap)fail(429,'budget');this.sql.exec('INSERT INTO budget VALUES(?,1) ON CONFLICT(k) DO UPDATE SET n=n+1',k)}
+ game(id=this.m('current')){return this.get('SELECT * FROM games WHERE id=?',id)}
+ public(){const g=this.game(),id=g?.id||0;return {day:day(),id,phase:g?.phase||'waiting',seq:this.m('seq'),revealed:g?JSON.parse(g.revealed):[],commitment:g?.commitment||null,nonce:g?.phase==='ended'?g.nonce:null,entries:id?Number(this.get('SELECT count(*) n FROM players WHERE game=?',id).n):0}}
+ player(p){return p?{game:p.game,code:p.code,picks:JSON.parse(p.picks),results:JSON.parse(p.result),prize:p.prize,claimed:!!p.claimed}:null}
+ snapshot(a){const s=this.public();
+ if(a?.role==='player'){s.player=this.player(this.get('SELECT * FROM players WHERE game=? AND sub=?',s.id,a.sub));s.history=this.all('SELECT * FROM players WHERE sub=? AND prize IS NOT NULL ORDER BY game DESC',a.sub).map(p=>this.player(p))}
+ if(a?.role==='host'){s.prizes=this.all('SELECT game,code,prize,claimed FROM players WHERE prize IS NOT NULL ORDER BY game DESC,claimed,code');s.counts=Object.fromEntries(this.all('SELECT prize,count(*) n FROM players WHERE game=? AND prize IS NOT NULL GROUP BY prize',s.id).map(x=>[x.prize,x.n]));}
+ return s}
+ bump(){this.set('seq',this.m('seq')+1)}
+ broadcast(){const pub=this.public();let host=null;for(const ws of this.ctx.getWebSockets()){try{const a=ws.deserializeAttachment();if(a?.exp&&a.exp<=Date.now()){ws.close(1008,'expired');continue}const state=a?.role==='host'?(host??=this.snapshot(a)):a?.role==='player'?this.snapshot(a):pub;ws.send(JSON.stringify({type:'state',state}))}catch{}}}
+ // Existing participant state is sent only to their session, never an aggregate of hands.
+ personal(a){for(const ws of this.ctx.getWebSockets())try{const h=ws.deserializeAttachment();if(h?.exp&&h.exp<=Date.now()){ws.close(1008,'expired');continue}if(h?.role==='player'&&h?.sub===a.sub)ws.send(JSON.stringify({type:'state',state:this.snapshot(h)}));if(h?.role==='host')ws.send(JSON.stringify({type:'state',state:this.snapshot(h)}))}catch{}}
+ async fetch(r){try{const u=new URL(r.url),action=u.pathname.split('/').at(-1),a=JSON.parse(r.headers.get('x-janken-auth')||'null');if(action==='auth-budget'){this.budget('auth',1800);return json({ok:true})}
+ if(action==='status'){this.budget('status',5000);return json(this.public())}
+ if(action==='ws'){
+  let role=null;const raw=r.headers.get('x-janken-ticket');if(raw){const h=await hash(raw);this.ctx.storage.transactionSync(()=>{const t=this.get('SELECT * FROM tickets WHERE hash=?',h);if(!t||t.expires<Date.now())fail(401,'ticket');role=JSON.parse(t.auth);if(role.origin!==r.headers.get('x-janken-origin'))fail(401,'ticket_origin');this.sql.exec('DELETE FROM tickets WHERE hash=?',h)})}
+  if(this.ctx.getWebSockets().length>=340)fail(429,'connections');this.budget('connections',2400);
+  const [client,server]=Object.values(new WebSocketPair());this.ctx.acceptWebSocket(server);server.serializeAttachment(role||{role:'public'});server.send(JSON.stringify({type:'state',state:this.snapshot(role)}));return new Response(null,{status:101,webSocket:client,headers:{'Sec-WebSocket-Protocol':proto}})
+ }
+ if(!a||a.exp<=Date.now()||a.day!==day())fail(401,'session');this.budget('api',6000);
+ if(action==='snapshot')return json(this.snapshot(a));
+ if(action==='ticket'){const t=random(),h=await hash(t);this.ctx.storage.transactionSync(()=>{this.sql.exec('DELETE FROM tickets WHERE expires<?',Date.now());this.sql.exec('INSERT INTO tickets VALUES(?,?,?)',h,JSON.stringify(a),Date.now()+30000)});return json({ticket:t})}
+ const x=await body(r);let notify=false,personal=false,claimedSub=null;
+ let candidate=null;if(action==='open'){if(!validHands(x.hands))fail(400,'hands');const n=random();candidate={n,c:await hash(JSON.stringify(x.hands)+':'+n)}}
+ this.ctx.storage.transactionSync(()=>{
+ const g=this.game(),id=g?.id||0;
+ if(action==='enter'){if(a.role!=='player')fail(403,'role');if(x.game!==id||!validPlayerHands(x.hands))fail(400,'hands');const old=this.get('SELECT * FROM players WHERE game=? AND sub=?',id,a.sub);if(old){if(old.picks!==JSON.stringify(x.hands))fail(409,'already_entered');return}if(g.phase!=='open')fail(409,'closed');if(Number(this.get('SELECT count(*) n FROM players WHERE game=?',id).n)>=300)fail(429,'full');let code;do{code=random().slice(0,10)}while(this.get('SELECT 1 FROM players WHERE code=?',code));this.sql.exec('INSERT INTO players(game,sub,code,picks,result) VALUES(?,?,?,?,?)',id,a.sub,code,JSON.stringify(x.hands),'[]');personal=true;return}
+ if(a.role!=='host')fail(403,'role');if(typeof x.commandId!=='string'||!/^[-\w]{8,100}$/.test(x.commandId))fail(400,'id');const prev=this.get('SELECT * FROM commands WHERE id=?',x.commandId);if(prev){if(prev.actor!==a.sub||prev.act!==action)fail(409,'duplicate');return}
+ if(action!=='claim'&&x.seq!==this.m('seq'))fail(409,'stale');
+ if(action==='open'){if(id>=3||g&&g.phase!=='ended')fail(409,'active');this.sql.exec('INSERT INTO games VALUES(?,?,?,?,?,?)',id+1,'open',JSON.stringify(x.hands),candidate.n,candidate.c,'[]');this.set('current',id+1);notify=true}
+ else if(action==='lock'){if(!g||g.phase!=='open')fail(409,'phase');this.sql.exec("UPDATE games SET phase='locked' WHERE id=?",id);notify=true}
+ else if(action==='reveal'){if(!g||g.phase!=='locked')fail(409,'phase');const shown=JSON.parse(g.revealed);if(shown.length>=3)fail(409,'ended');shown.push(JSON.parse(g.hands)[shown.length]);for(const p of this.all('SELECT * FROM players WHERE game=? AND prize IS NULL',id)){const r=evaluate(JSON.parse(p.picks),shown);this.sql.exec('UPDATE players SET result=?,prize=? WHERE game=? AND sub=?',JSON.stringify(r.result),r.prize,id,p.sub)}this.sql.exec('UPDATE games SET revealed=?,phase=? WHERE id=?',JSON.stringify(shown),shown.length===3?'ended':'locked',id);notify=true}
+ else if(action==='claim'){const p=this.get('SELECT * FROM players WHERE code=?',x.code);if(!p?.prize||p.claimed)fail(409,'not_claimable');this.sql.exec('UPDATE players SET claimed=1 WHERE code=? AND claimed=0',x.code);claimedSub=p.sub}
+ else fail(404,'action');
+ this.sql.exec('INSERT INTO commands VALUES(?,?,?,?)',x.commandId,a.sub,action,id);if(action!=='claim')this.bump();
+ });await this.ctx.storage.sync();if(notify)this.broadcast();else if(claimedSub)this.personal({sub:claimedSub});else if(personal)this.personal(a);return json(this.snapshot(a));
+ }catch(e){return json({error:e.status?e.message:'request_failed'},e.status||400,e.status===429?{'Retry-After':'60'}:{})}}
+ webSocketMessage(ws,msg){if(msg==='ping'){try{ws.send('pong')}catch{}}else ws.close(1008,'read-only')}
+ webSocketClose(ws,code,reason){try{ws.close(code,reason)}catch{}}
+}
+export default {async fetch(r,env){
+ const u=new URL(r.url),origin=r.headers.get('origin'),pub=env.PUBLIC_ORIGIN,op=env.OPERATOR_ORIGIN,lab=env.MODE==='LAB',live=env.LIVE_ENABLED==='true';const pubReq=origin===pub,opReq=origin===op||!origin&&u.origin===op;const wrap=res=>{if(res.status===101||!pubReq)return res;const h=new Headers(res.headers);h.set('Access-Control-Allow-Origin',pub);h.set('Vary','Origin');h.set('Access-Control-Expose-Headers','Retry-After');return new Response(res.body,{status:res.status,headers:h})};const answer=(x,s=200)=>wrap(json(x,s));
+ try{
+ if(u.origin!==op)return answer({error:'origin'},403);
+ if(u.pathname==='/health')return answer({service:'asoboon-janken',live,lab});
+ if(r.method==='OPTIONS'){if(!pubReq)return answer({error:'cors'},403);return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':pub,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization','Access-Control-Max-Age':'600','Vary':'Origin'}})}
+ if(!u.pathname.startsWith('/api/')){if(env.ASSETS&&['/','/host','/wall','/index.html','/app.js','/style.css'].includes(u.pathname))return env.ASSETS.fetch(new Request(new URL(['/host','/wall','/'].includes(u.pathname)?'/index.html':u.pathname,u),r));return answer({error:'not_found'},404)}
+ if((!live&&!lab)||!env.SESSION_SECRET||env.SESSION_SECRET.length<32)return answer({error:'disabled'},503);
+ if(!pubReq&&!opReq)return answer({error:'origin'},403);
+ const action=u.pathname.split('/').at(-1);const stub=env.GAMES.getByName(day());const h=new Headers();
+ const send=(act,method='GET',data)=>stub.fetch(new Request(new URL('/internal/'+act,u),{method,headers:h,...(data?{body:JSON.stringify(data)}:{})}));
+ if(action==='status'&&r.method==='GET')return wrap(await send('status'));
+ if(action==='session'&&r.method==='POST'){const v=await body(r);let a;
+ if(v.role==='host'){if(!opReq||typeof v.secret!=='string'||v.secret.length>1024||!env.HOST_ACCESS_SECRET||env.HOST_ACCESS_SECRET.length<32||!same(await hmac(env.SESSION_SECRET,v.secret),await hmac(env.SESSION_SECRET,env.HOST_ACCESS_SECRET)))return answer({error:'auth'},401);a={role:'host',sub:'staff'}}
+ else{if(!pubReq&&!lab)return answer({error:'origin'},403);const adm=await send('auth-budget','POST');if(!adm.ok)return wrap(adm);const sub=lab&&typeof v.testId==='string'?await hash(v.testId):await line(v.idToken,env);if(!sub)return answer({error:'auth'},401);a={role:'player',sub}}
+ a.day=day();a.origin=origin||op;a.exp=Date.now()+4*3600000;return answer({token:await sign(env.SESSION_SECRET,a),expiresAt:a.exp,role:a.role})}
+ if(action==='ws'){if(r.method!=='GET'||r.headers.get('upgrade')?.toLowerCase()!=='websocket'||!origin)fail(426,'upgrade');const p=(r.headers.get('sec-websocket-protocol')||'').split(',').map(x=>x.trim());if(p[0]!==proto||p.length>2||p[1]&&!/^tkt-[A-Za-z0-9_-]{43}$/.test(p[1]))fail(401,'ticket');h.set('upgrade','websocket');h.set('sec-websocket-protocol',proto);h.set('x-janken-origin',origin);if(p[1])h.set('x-janken-ticket',p[1].slice(4));return send('ws')}
+ const a=await auth(env.SESSION_SECRET,(r.headers.get('authorization')||'').replace(/^Bearer /,''));if(!a||a.day!==day()||a.role==='host'&&!opReq||a.role==='player'&&!pubReq&&!lab)fail(401,'session');
+ if(!['snapshot','ticket','enter','open','lock','reveal','claim'].includes(action))fail(404,'action');
+ if(action==='snapshot'?r.method!=='GET':r.method!=='POST')fail(405,'method');
+ h.set('x-janken-auth',JSON.stringify(a));return wrap(await send(action,r.method,r.method==='POST'?await body(r):undefined));
+ }catch(e){return answer({error:e.status?e.message:'request_failed'},e.status||503)}
+}};
