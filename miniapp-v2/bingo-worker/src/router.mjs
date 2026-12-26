@@ -32,19 +32,25 @@ export default {async fetch(r,env){const u=new URL(r.url),origin=r.headers.get('
  }
  if((!live&&!review)||!env.SESSION_SECRET||env.SESSION_SECRET.length<32)return answer({error:'bingo_disabled'},503)
  const isPublic=origin===pub,isOperator=sameOrigin(r,u,op);if(!isPublic&&!isOperator)return answer({error:'origin'},403);
- if(u.pathname==='/api/calendar'&&r.method==='GET'){const day=dateNow();return answer({day,rounds:publicTest?Math.min(1,rounds(day,env)):rounds(day,env),lab:false,review,publicTest})}
- const m=u.pathname.match(/^\/api\/(\d{4}-\d{2}-\d{2})-([1-3])\/(session|operator-session|monitor-session|ticket|enter|host|start|draw|end|import|claim|mark|lease|release|host-link|snapshot|ws)$/);if(!m)return answer({error:'not_found'},404)
+ if(u.pathname==='/api/calendar'&&r.method==='GET'){const day=dateNow();return answer({day,rounds:live?3:publicTest?Math.min(1,rounds(day,env)):rounds(day,env),lab:false,live,review,publicTest})}
+ const m=u.pathname.match(/^\/api\/(\d{4}-\d{2}-\d{2})-([1-3])\/(session|operator-session|monitor-session|ticket|enter|host|open|start|pause|resume|draw|end|import|claim|mark|lease|release|host-link|snapshot|lobby-ws|ws)$/);if(!m)return answer({error:'not_found'},404)
  const day=m[1],round=Number(m[2]),game=day+'-'+round,action=m[3],today=dateNow();
- if(day>today||day===today&&round>(publicTest?Math.min(1,rounds(day,env)):rounds(day,env))||!Number.isFinite(Date.parse(day+'T00:00:00Z'))||new Date(day+'T00:00:00Z').toISOString().slice(0,10)!==day)return answer({error:'calendar_closed'},409);
+ if(day>today||day===today&&round>(live?3:publicTest?Math.min(1,rounds(day,env)):rounds(day,env))||!Number.isFinite(Date.parse(day+'T00:00:00Z'))||new Date(day+'T00:00:00Z').toISOString().slice(0,10)!==day)return answer({error:'calendar_closed'},409);
  if(review&&day!==today)return answer({error:'calendar_closed'},409);
  const stub=env.GAMES.getByName(stage+':'+game), internal=new Headers();
  internal.set('x-bingo-game',game);internal.set('x-bingo-today',today);internal.set('x-bingo-origin',isPublic?pub:op);
  const sendInternal=(path,opts={})=>stub.fetch(new Request(new URL(path,u),{...opts,headers:new Headers(internal)}));
+ if(action==='lobby-ws'){
+  // Only public phase metadata; no player, draw, lease or authentication data.
+  if(!(live||publicTest)||day!==today||!isPublic||r.method!=='GET'||r.headers.get('upgrade')?.toLowerCase()!=='websocket'||u.search)return answer({error:'lobby_forbidden'},403);
+  internal.set('upgrade','websocket');
+  return stub.fetch(new Request(u,{method:'GET',headers:internal}))
+ }
  if(['session','operator-session','monitor-session'].includes(action)){
   if(r.method!=='POST')return answer({error:'method'},405);
   if(action==='session'&&!isPublic||action!=='session'&&!isOperator)return answer({error:'role_origin'},403)
   let x;try{x=await body(r)}catch{return answer({error:'bad_request'},400)}
-  let a;
+  let a,transfer=null;
   if(action==='session'){
    if(Object.keys(x).some(k=>k!=='idToken'&&!(review&&k==='reviewSecret')))return answer({error:'bad_request'},400);
    if(typeof x.idToken!=='string'||x.idToken.length<20||x.idToken.length>8192)return answer({error:'auth'},401);
@@ -52,14 +58,17 @@ export default {async fetch(r,env){const u=new URL(r.url),origin=r.headers.get('
    const adm=await sendInternal('/internal/session-budget',{method:'POST'});if(!adm.ok)return answer({error:'game_auth_budget'},429,{'Retry-After':'60'});
    a=await lineIdentity(x.idToken,env);if(!a)return answer({error:'auth'},401)
   }else{
-   if(Object.keys(x).some(k=>k!=='secret'&&k!=='grant')||('secret' in x&&'grant' in x))return answer({error:'bad_request'},400);
+   if(Object.keys(x).some(k=>!['secret','grant','transfer'].includes(k))||Object.keys(x).length!==1)return answer({error:'bad_request'},400);
    const role=action==='operator-session'?'host':'monitor',expected=role==='host'?env.HOST_ACCESS_SECRET:env.MONITOR_ACCESS_SECRET;
    if(!env.HOST_ACCESS_SECRET||!env.MONITOR_ACCESS_SECRET||env.HOST_ACCESS_SECRET===env.MONITOR_ACCESS_SECRET||env.HOST_ACCESS_SECRET===env.SESSION_SECRET||env.MONITOR_ACCESS_SECRET===env.SESSION_SECRET)return answer({error:'auth'},401);
-   if('grant' in x){if(!publicTest||role!=='host'||typeof x.grant!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(x.grant))return answer({error:'auth'},401);const gr=await sendInternal('/internal/consume-host-link',{method:'POST',body:JSON.stringify({grant:x.grant})});if(!gr.ok)return answer({error:'auth'},401)}else if(!await secretEqual(expected,x.secret,env.SESSION_SECRET))return answer({error:'auth'},401);
+   if(x.transfer===true){
+    transfer=await check(env.SESSION_SECRET,bearer(r));
+    if(!transfer||transfer.role!==role||transfer.stage!==stage||transfer.origin!==op||transfer.game===game)return answer({error:'auth'},401);
+   }else if('grant' in x){if(!publicTest||role!=='host'||typeof x.grant!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(x.grant))return answer({error:'auth'},401);const gr=await sendInternal('/internal/consume-host-link',{method:'POST',body:JSON.stringify({grant:x.grant})});if(!gr.ok)return answer({error:'auth'},401)}else if(!await secretEqual(expected,x.secret,env.SESSION_SECRET))return answer({error:'auth'},401);
    a={role,sub:enc(await hmac(env.SESSION_SECRET,'operator:'+role))}
   }
   const previous=await check(env.SESSION_SECRET,bearer(r)||(!isPublic?cookie(r,game):''));const sid=previous?.game===game&&previous?.stage===stage&&previous?.sub===a.sub&&previous?.role===a.role&&previous?.origin===(isPublic?pub:op)?previous.sid:crypto.randomUUID();
-  const exp=Date.now()+40*60*1000,token=await issue(env.SESSION_SECRET,{...a,game,sid,stage,origin:isPublic?pub:op,exp});
+  const exp=transfer?transfer.exp:Date.now()+40*60*1000,token=await issue(env.SESSION_SECRET,{...a,game,sid,stage,origin:isPublic?pub:op,exp});
   // Operator cookie is for same-origin authenticated SID renewal only, never API authorization.
   const n='bingo_op_'+game.replaceAll('-','_'),headers=isPublic?{}:{'Set-Cookie':n+'='+token+'; Path=/api/'+game+'/; HttpOnly; SameSite=Strict; Max-Age=2400'+(u.protocol==='https:'?'; Secure':'')};
   return answer({ok:true,role:a.role,token,expiresAt:exp},200,headers)
@@ -75,7 +84,7 @@ export default {async fetch(r,env){const u=new URL(r.url),origin=r.headers.get('
  const a=await check(env.SESSION_SECRET,bearer(r));if(!a||a.game!==game||a.stage!==stage||a.origin!==(isPublic?pub:op)||isPublic&&a.role!=='player'||isOperator&&a.role==='player')return answer({error:'session'},401)
  if(action==='host-link'&&(!publicTest||a.role!=='host'))return answer({error:'role'},403);
  internal.set('x-bingo-auth',JSON.stringify(a));
- if(action==='start'&&round>1){
+ if(action==='open'&&round>1){
   if(a.role!=='host')return answer({error:'role'},403);const prev=day+'-'+(round-1);const ph=new Headers(internal);ph.set('x-bingo-game',prev);
   const pr=await env.GAMES.getByName(stage+':'+prev).fetch(new Request(new URL('/internal/phasecheck',u),{headers:ph}));if(!pr.ok||(await pr.json()).phase!=='ended')return answer({error:'previous_game_not_ended'},409)
  }
@@ -84,3 +93,4 @@ export default {async fetch(r,env){const u=new URL(r.url),origin=r.headers.get('
  return cors(resp,origin,pub)
  }catch{return answer({error:'request_failed'},503)}
 }};
+
