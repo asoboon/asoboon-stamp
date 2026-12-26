@@ -13,7 +13,7 @@ try{
  assert.equal(evaluate(['scissors','rock','scissors'],['rock','rock','rock']).prize,'loss');
  assert.equal(evaluate(['scissors','paper','rock'],['rock','scissors','rock']).prize,'draw');
  const H=(await api('session',{role:'host',body:{role:'host',secret:HOST}})).token;
- await api('session',{role:'host',body:{role:'host',secret:'wrong'},status:401});const host=await socket(H,'host');
+ await api('session',{role:'host',body:{role:'host',secret:'wrong'},status:401});const host=await socket(H,'host');const wall=await socket(null,'player');
  const users=await batch(Array.from({length:300},(_,i)=>i),i=>api('session',{body:{testId:'test-player-'+i}}).then(x=>x.token));
  const permutations=HANDS.flatMap(a=>HANDS.filter(b=>b!==a).map(b=>[a,b,HANDS.find(c=>c!==a&&c!==b)]));const allPicks=Array.from({length:300},(_,i)=>permutations[i%6]);
  const sockets=await batch(users,u=>socket(u));
@@ -22,7 +22,7 @@ try{
   const open=await command('open',H,{hands:['rock','scissors','rock']});assert.equal(open.id,g);assert.equal(open.phase,'open');assert(!('hands' in open));assert(!open.nonce);
   await command('open',H,{hands:['paper','paper','paper']},409);
   const E=await batch(users,(token,i)=>api('enter',{token,body:{game:g,hands:allPicks[i]}}));
-  assert.equal(new Set(E.map(x=>x.player.code)).size,300);let one=await api('enter',{token:users[0],body:{game:g,hands:allPicks[0]}});assert.equal(E[0].player.code,one.player.code);
+  assert.equal(new Set(E.map(x=>x.player.code)).size,300);await new Promise(r=>setTimeout(r,850));assert(wall.states.some(x=>x.id===g&&x.phase==='open'&&x.entries===300));let one=await api('enter',{token:users[0],body:{game:g,hands:allPicks[0]}});assert.equal(E[0].player.code,one.player.code);
   await api('enter',{token:users[0],body:{game:g,hands:['paper','scissors','rock']},status:409});await api('enter',{token:users[0],body:{game:g,hands:['rock','rock','paper']},status:400});
   await api('reveal',{token:users[0],body:{seq,commandId:crypto.randomUUID()},status:403});
   await command('lock',H);await api('enter',{token:users[0],body:{game:g,hands:['paper','scissors','rock']},status:409});
@@ -36,5 +36,5 @@ try{
  }
  await command('open',H,{hands:['rock','paper','scissors']},409);
  await new Promise(r=>setTimeout(r,200));for(let i=0;i<300;i++){const s=sockets[i].states;assert(s.some(x=>x.id===3&&x.phase==='ended'&&x.player?.claimed));assert(s.every(x=>!('prizes' in x)));sockets[i].ws.close(1000,'done')}
- host.ws.close(1000,'done');console.log('PASS',JSON.stringify({games:3,players:900,prizes,requests:n,ws:300,streaks:true,duplicateRejected:true}));
+ wall.ws.close(1000,'done');host.ws.close(1000,'done');console.log('PASS',JSON.stringify({games:3,players:900,prizes,requests:n,ws:300,streaks:true,duplicateRejected:true}));
 }finally{await mf.dispose()}

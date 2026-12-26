@@ -1,3 +1,4 @@
+import {jstDate,msToMidnight} from './clock.js';
 const $=x=>document.querySelector(x),content=$('#content'),tag=$('#tag'),toast=$('#toast');
 const lab=location.hostname==='127.0.0.1'||location.hostname==='localhost',host=location.pathname==='/host',wall=location.pathname==='/wall',customer=!host&&!wall;
 if(wall)document.body.classList.add('wall');
@@ -50,6 +51,9 @@ async function command(a,data){if(busy||!synced)return;if(a==='open'&&!confirm('
 async function restore(allowLogin=false){if(busy)return;busy=true;try{if(!await session(allowLogin))return;accept(await http('snapshot',null,'GET'));stop();await connect()}catch(e){error(e)}finally{busy=false;paint()}}
 async function enter(){if(busy||!synced)return;busy=true;const selected=[...picks];paint();try{sessionStorage.setItem('janken-pending',JSON.stringify({id:state.id,day:state.day,hands:selected}));if(!await session())return;accept(await http('enter',{game:state.id,hands:selected}));sessionStorage.removeItem('janken-pending');localStorage.setItem('janken-entered',state.day||'1');stop();await connect();lastError='';toast.textContent=''}catch(e){error(e)}finally{busy=false;paint()}}
 $('#sync').onclick=async()=>{lastError='';retry=0;stop();await refresh();connect()};
-document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();else{retry=0;connect()}});
+let midnightTimer=null;function scheduleRollover(){clearTimeout(midnightTimer);midnightTimer=setTimeout(()=>{rollover();scheduleRollover()},msToMidnight()+100)}
+function rollover(){if(state.day===jstDate())return;stop();token='';state={day:jstDate(),phase:'waiting',id:0,seq:0,revealed:[],entries:0};lastId=0;picks=[];selectIdx=0;restoreAttempt=false;retry=0;lastError='';paint();if(!document.hidden){if(host)staffLogin('');else connect()}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();else{if(state.day&&state.day!==jstDate())rollover();else{retry=0;connect()}scheduleRollover()}});
+scheduleRollover();
 async function staffLogin(grant){try{const a=await http('session',{role:'host',...(grant?{grant}:{})});token=a.token;lastError='';toast.textContent='';stop();await connect()}catch(e){if(grant)error(e);else{lastError='';paint();connect()}}}
 paint();if(host){const g=new URLSearchParams(location.hash.slice(1)).get('staff');if(g)history.replaceState(null,'',location.pathname+location.search);staffLogin(g||'')}else connect();

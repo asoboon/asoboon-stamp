@@ -38,7 +38,7 @@ export class JankenRoom extends DurableObject{
  all(q,...p){return this.sql.exec(q,...p).toArray()} get(q,...p){return this.all(q,...p)[0]} m(k){return Number(this.get('SELECT v FROM meta WHERE k=?',k)?.v||0)} set(k,v){this.sql.exec('UPDATE meta SET v=? WHERE k=?',String(v),k)}
  budget(k,cap){let n=this.get('SELECT n FROM budget WHERE k=?',k)?.n||0;if(n>=cap)fail(429,'budget');this.sql.exec('INSERT INTO budget VALUES(?,1) ON CONFLICT(k) DO UPDATE SET n=n+1',k)}
  game(id=this.m('current')){return this.get('SELECT * FROM games WHERE id=?',id)}
- public(){const g=this.game(),id=g?.id||0;return {day:day(),id,phase:g?.phase||'waiting',seq:this.m('seq'),revealed:g?JSON.parse(g.revealed):[],commitment:g?.commitment||null,nonce:g?.phase==='ended'?g.nonce:null,entries:id?Number(this.get('SELECT count(*) n FROM players WHERE game=?',id).n):0}}
+ public(){const g=this.game(),id=g?.id||0;return {day:this.get("SELECT v FROM meta WHERE k='day'")?.v||day(),id,phase:g?.phase||'waiting',seq:this.m('seq'),revealed:g?JSON.parse(g.revealed):[],commitment:g?.commitment||null,nonce:g?.phase==='ended'?g.nonce:null,entries:id?Number(this.get('SELECT count(*) n FROM players WHERE game=?',id).n):0}}
  player(p){return p?{game:p.game,code:p.code,picks:JSON.parse(p.picks),results:JSON.parse(p.result),prize:p.prize,claimed:!!p.claimed}:null}
  snapshot(a){const s=this.public();
  if(a?.role==='player'){s.player=this.player(this.get('SELECT * FROM players WHERE game=? AND sub=?',s.id,a.sub));s.history=this.all('SELECT * FROM players WHERE sub=? AND prize IS NOT NULL ORDER BY game DESC',a.sub).map(p=>this.player(p))}
@@ -48,7 +48,7 @@ export class JankenRoom extends DurableObject{
  broadcast(){const pub=this.public();let host=null;for(const ws of this.ctx.getWebSockets()){try{const a=ws.deserializeAttachment();if(a?.exp&&a.exp<=Date.now()){ws.close(1008,'expired');continue}const state=a?.role==='host'?(host??=this.snapshot(a)):a?.role==='player'?this.snapshot(a):pub;ws.send(JSON.stringify({type:'state',state}))}catch{}}}
  // Existing participant state is sent only to their session, never an aggregate of hands.
  personal(a){for(const ws of this.ctx.getWebSockets())try{const h=ws.deserializeAttachment();if(h?.exp&&h.exp<=Date.now()){ws.close(1008,'expired');continue}if(h?.role==='player'&&h?.sub===a.sub)ws.send(JSON.stringify({type:'state',state:this.snapshot(h)}));if(h?.role==='host')ws.send(JSON.stringify({type:'state',state:this.snapshot(h)}))}catch{}}
- async fetch(r){try{const u=new URL(r.url),action=u.pathname.split('/').at(-1),a=JSON.parse(r.headers.get('x-janken-auth')||'null');if(action==='auth-budget'){this.budget('auth',1800);return json({ok:true})}
+ async fetch(r){try{const u=new URL(r.url),action=u.pathname.split('/').at(-1),a=JSON.parse(r.headers.get('x-janken-auth')||'null');const d=r.headers.get('x-janken-day');if(d)this.sql.exec("INSERT OR IGNORE INTO meta VALUES ('day',?)",d);if(action==='auth-budget'){this.budget('auth',1800);return json({ok:true})}
  if(action==='status'){this.budget('status',5000);return json(this.public())}
  if(action==='ws'){
   let role=null;const raw=r.headers.get('x-janken-ticket');if(raw){const h=await hash(raw);this.ctx.storage.transactionSync(()=>{const t=this.get('SELECT * FROM tickets WHERE hash=?',h);if(!t||t.expires<Date.now())fail(401,'ticket');role=JSON.parse(t.auth);if(role.origin!==r.headers.get('x-janken-origin'))fail(401,'ticket_origin');this.sql.exec('DELETE FROM tickets WHERE hash=?',h)})}
@@ -71,8 +71,9 @@ export class JankenRoom extends DurableObject{
  else if(action==='claim'){const p=this.get('SELECT * FROM players WHERE code=?',x.code);if(!p?.prize||p.claimed)fail(409,'not_claimable');this.sql.exec('UPDATE players SET claimed=1 WHERE code=? AND claimed=0',x.code);claimedSub=p.sub}
  else fail(404,'action');
  this.sql.exec('INSERT INTO commands VALUES(?,?,?,?)',x.commandId,a.sub,action,id);if(action!=='claim')this.bump();
- });await this.ctx.storage.sync();if(notify)this.broadcast();else if(claimedSub)this.personal({sub:claimedSub});else if(personal)this.personal(a);return json(this.snapshot(a));
+ });await this.ctx.storage.sync();if(notify)this.broadcast();else if(claimedSub)this.personal({sub:claimedSub});else if(personal){this.personal(a);if(await this.ctx.storage.getAlarm()===null)await this.ctx.storage.setAlarm(Date.now()+650)}return json(this.snapshot(a));
  }catch(e){return json({error:e.status?e.message:'request_failed'},e.status||400,e.status===429?{'Retry-After':'60'}:{})}}
+ async alarm(){const s=this.public(),frame=JSON.stringify({type:'state',state:s});for(const ws of this.ctx.getWebSockets())try{if(ws.deserializeAttachment()?.role==='public')ws.send(frame)}catch{}}
  webSocketMessage(ws,msg){if(msg==='ping'){try{ws.send('pong')}catch{}}else ws.close(1008,'read-only')}
  webSocketClose(ws,code,reason){try{ws.close(code,reason)}catch{}}
 }
@@ -82,10 +83,10 @@ export default {async fetch(r,env){
  if(u.origin!==op)return answer({error:'origin'},403);
  if(u.pathname==='/health')return answer({service:'asoboon-janken',live,lab});
  if(r.method==='OPTIONS'){if(!pubReq)return answer({error:'cors'},403);return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':pub,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization','Access-Control-Max-Age':'600','Vary':'Origin'}})}
- if(!u.pathname.startsWith('/api/')){if(env.ASSETS&&['/','/host','/wall','/index.html','/app.js','/style.css'].includes(u.pathname))return env.ASSETS.fetch(new Request(new URL(['/host','/wall','/'].includes(u.pathname)?'/index.html':u.pathname,u),r));return answer({error:'not_found'},404)}
+ if(!u.pathname.startsWith('/api/')){if(env.ASSETS&&['/','/host','/wall','/index.html','/app.js','/style.css','/clock.js'].includes(u.pathname))return env.ASSETS.fetch(new Request(new URL(['/host','/wall','/'].includes(u.pathname)?'/index.html':u.pathname,u),r));return answer({error:'not_found'},404)}
  if((!live&&!lab)||!env.SESSION_SECRET||env.SESSION_SECRET.length<32)return answer({error:'disabled'},503);
  if(!pubReq&&!opReq)return answer({error:'origin'},403);
- const action=u.pathname.split('/').at(-1);const stub=env.GAMES.getByName(day());const h=new Headers();
+ const action=u.pathname.split('/').at(-1);const date=day(),stub=env.GAMES.getByName(date);const h=new Headers();h.set('x-janken-day',date);
  const send=(act,method='GET',data)=>stub.fetch(new Request(new URL('/internal/'+act,u),{method,headers:h,...(data?{body:JSON.stringify(data)}:{})}));
  if(action==='status'&&r.method==='GET')return wrap(await send('status'));
  if(action==='session'&&r.method==='POST'){const v=await body(r);let a;
