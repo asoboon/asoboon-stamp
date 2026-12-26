@@ -598,7 +598,7 @@ const assetHref=path=>resolveHref(ASSET_BASE,path);
 const siteHref=path=>resolveHref(SITE_BASE,path);
 const CROWD_CACHE_MAX_AGE_MS=90*1000;
 const CROWD_STALE_MS=9e4;
-let crowdPollTimer=0,crowdStale=false,crowdRetryAt=0,crowdManualAt=0,crowdClosed=false,crowdManualPending=false;
+let crowdPollTimer=0,crowdStale=false,crowdRetryAt=0,crowdManualAt=0,crowdClosed=false,crowdManualPending=0;
 let crowdHiddenConfirmed=false,crowdPublicFlags=null,crowdFlagsDate='';
 let publicReception={verified:false,source:'initial',slots:[]};
 function scheduleCrowd(){
@@ -996,7 +996,7 @@ try{return await job}finally{if(pf?.job===job)pf=null}
 }
 async function fetchCrowd(force=false,manual=false){
 if(document.hidden||currentView()!=='home'||crowdLoading)return;
-if(!manual&&Date.now()<crowdRetryAt){scheduleCrowd();return}
+if(Date.now()<crowdRetryAt)return scheduleCrowd()
 const fresh=!force&&crowdSlots&&!crowdStale&&Date.now()-crowdAt<30000;
 if(fresh&&!ep&&publicReception?.verified===true&&Date.now()-Date.parse(publicReception.fetchedAt)<30000){scheduleCrowd();return}
 crowdLoading=true;crowdError='';crowdClosed=false;
@@ -1067,7 +1067,7 @@ try{localStorage.removeItem(LAST_CROWD_KEY);localStorage.removeItem(CROWD_CACHE_
 if(crowdClosed)try{localStorage.removeItem(CROWD_CACHE_KEY)}catch{}
 crowdLoading=false;
 if(currentView()==='home'){renderSlots();renderHero(latest||{kind:'none'});scheduleCrowd()}
-if(crowdManualPending){crowdManualPending=false;queueMicrotask(()=>fetchCrowd(true,true))}
+if(crowdManualPending){crowdManualPending=0;crowdRetryAt>Date.now()?scheduleCrowd():fetchCrowd(true,true)}
 }
 }
 async function refreshDay(force=false){if(closingPreview())void loadTomorrow();if(dayLoading)return;if(typeof D.getCurrent!=='function'){dayError='BUSINESS_DAY_UNAVAILABLE';renderSlots();return}dayLoading=true;dayError='';if(!day&&!force)prefetchCrowd();try{const previousDate=String(day?.operationalDate||'');day=await Promise.race([D.getCurrent({force}),new Promise((_,reject)=>setTimeout(()=>reject(Error('BUSINESS_DAY_HOME_TIMEOUT')),12000))]);if(!day?.ok)throw Error('BUSINESS_DAY_UNAVAILABLE');if(previousDate&&previousDate!==String(day.operationalDate)){crowdSlots=null;crowdDetails=[];crowdAt=0;crowdStale=false;crowdClosed=false;crowdHiddenConfirmed=false;crowdPublicFlags=null;clearTimeout(crowdPollTimer)}
