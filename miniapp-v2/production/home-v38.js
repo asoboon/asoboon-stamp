@@ -508,13 +508,13 @@ mount();
 },30000);
 root.addEventListener('click',e=>{
 if(e.target?.closest?.('#v615RetrySlots')){
-if(crowdLoading)return;
-crowdRetryAt=0;publicReception={verified:false,source:'initial',slots:[]};
-renderSlots();renderHero(latest||{kind:'none'});
+if(Date.now()<Math.max(crowdManualAt+15000,crowdRetryAt))return;
+crowdManualAt=Date.now();
+if(crowdLoading){crowdManualPending=true;return}
 void fetchCrowd(true,true);return;
 }
 if(e.target?.closest?.('#v38CrowdUpdate')){
-if(Date.now()-crowdManualAt<15000)return;
+if(Date.now()<Math.max(crowdManualAt+15000,crowdRetryAt))return;
 crowdManualAt=Date.now();
 if(crowdLoading){crowdManualPending=true;return}
 void fetchCrowd(true,true);

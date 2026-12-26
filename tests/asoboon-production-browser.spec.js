@@ -1452,10 +1452,11 @@ test('HOME shows manual refresh cooldown during 429 backoff instead of silently 
  await expect(retry).toBeVisible();
  await expect(page.locator('#v38Slots')).toContainText('自動で再確認中です');
  await retry.click();
- await expect.poll(()=>reads).toBe(3);
+ await page.waitForTimeout(250);
+ expect(reads).toBe(2); // A 429 cooldown must not be bypassed by retry taps.
  await retry.click();
  await page.waitForTimeout(200);
- expect(reads).toBe(3);
+ expect(reads).toBe(2);
 });
 test('Cold HOME starts crowd request before delayed business day resolves and issues it only once',async({page})=>{
  await installProduction(page);
