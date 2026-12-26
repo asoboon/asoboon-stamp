@@ -45,12 +45,12 @@ function paint(){
  if(p){
   const stage=state.revealed.length,eligible=state.format!=='single'&&state.mode==='sequential'&&state.phase==='rescue'&&!p.prize;
   html+=latestResult(p);
-  html+='<div class="panel"><h2>'+(p.prize?'結果発表！':eligible?STAGES[stage]:'エントリー完了！')+'</h2>'+(p.results.length>1?'<details class="result-history"><summary>これまでの結果</summary>'+playerHistory(p)+'</details>':'');
+  if(!p.prize||p.results.length>1)html+='<div class="panel"><h2>'+(p.prize?'結果発表！':eligible?STAGES[stage]:'エントリー完了！')+'</h2>'+(p.results.length>1?'<details class="result-history"><summary>これまでの結果</summary>'+playerHistory(p)+'</details>':'');
   if(!p.prize){
    if(eligible&&p.picks.length===stage){const prev=p.results.at(-1);html+='<p class="notice">'+(prev==='draw'?'もう1回あいこで勝ち賞！':prev==='loss'&&p.results.length===2&&p.results[0]==='loss'?'もう1回負けたら勝ち賞！':'まだ勝ち賞のチャンス！')+'</p>'+currentChoice()+'<button class="primary" id="pick" '+(selectedHand&&synced&&!busy?'':'disabled')+'>この手で決定</button>'}
    else{html+='<div class="big">'+(EM[p.picks.at(-1)]||'？')+'</div><p class="notice">手を決めたよ！スタッフの発表を待とう。</p>'}
   }
-  html+='</div>'+prize(p)
+  if(!p.prize||p.results.length>1)html+='</div>';html+=prize(p)
  }else if(state.phase==='open'&&state.mode==='sequential'){html+='<div class="panel"><h2>じゃんけんの手をえらぼう！</h2>'+currentChoice()+'<button class="primary" id="enter" '+(selectedHand&&synced&&!busy?'':'disabled')+'>この手で参加する</button><p class="subtle">'+(state.format==='single'?'1回勝負！勝ち・あいこ・負けで景品が決まるよ。':'勝ったら勝ち賞！あいこ・負けでもダブルチャンスがあるよ。')+'</p></div>'}
  else if(state.phase==='open'&&state.mode==='legacy'){html+='<div class="panel"><h2>受付中</h2><p>前の方式の大会です。スタッフへお声がけください。</p></div>'}
  else html+='<div class="panel"><h2>'+phase[state.phase]+'</h2><p>'+ (state.phase==='locked'||state.phase==='rescue'?'参加受付は終了しました。次の大会をお待ちください。':'受付が始まると、この画面から参加できます。')+'</p></div>';
