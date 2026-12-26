@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import {Miniflare} from 'miniflare';
 const OP='http://127.0.0.1:8821',PUB='https://asoboon.github.io',BAD='https://example.invalid';
 const day=new Date(Date.now()+9*3600*1000).toISOString().slice(0,10),game=day+'-1',SECRET='review-only-session-secret-not-production-32',HOST='review-only-host-secret-not-production-32',MON='review-only-monitor-secret-not-production-32';
-const goodToken='test-synthetic-id-token-A-only-no-real-users';
-const outboundService=async req=>{const u=new URL(req.url);console.log('MOCK outbound',u.origin,u.pathname,req.method);if(u.origin!=='https://api.line.me'||u.pathname!=='/oauth2/v2.1/verify'||req.method!=='POST')return new Response('blocked',{status:403});const p=new URLSearchParams(await req.text());console.log('MOCK form', Array.from(p.keys()),p.get('id_token')===goodToken,p.get('client_id'));if(p.get('id_token')!==goodToken||p.get('client_id')!=='2009884613')return Response.json({error:'mock invalid'},{status:400});return Response.json({iss:'https://access.line.me',sub:'U'+'a'.repeat(32),aud:'2009884613',exp:Math.floor(Date.now()/1000)+3600})};
-const cfg={host:'127.0.0.1',port:8821,modules:true,scriptPath:'src/worker.mjs',modulesRules:[{type:'ESModule',include:['**/*.mjs']}],compatibilityDate:'2026-07-30',outboundService,durableObjects:{GAMES:{className:'BingoGame',useSQLite:true}},bindings:{MODE:'PROD',LIVE_ENABLED:'true',PUBLIC_ORIGIN:PUB,OPERATOR_ORIGIN:OP,SESSION_SECRET:SECRET,HOST_ACCESS_SECRET:HOST,MONITOR_ACCESS_SECRET:MON,LIFF_CHANNEL_ID:'2009884613',CALENDAR_JSON:JSON.stringify({[day]:'holiday'}),GAME_HTTP_CAP:'3500'}};const mf=new Miniflare(cfg);
+const goodToken='test-synthetic-id-token-A-only-no-real-users',lateToken='test-synthetic-id-token-B-only-no-real-users';
+const outboundService=async req=>{const u=new URL(req.url);console.log('MOCK outbound',u.origin,u.pathname,req.method);if(u.origin!=='https://api.line.me'||u.pathname!=='/oauth2/v2.1/verify'||req.method!=='POST')return new Response('blocked',{status:403});const p=new URLSearchParams(await req.text());console.log('MOCK form', Array.from(p.keys()),p.get('id_token')===goodToken,p.get('client_id'));if(![goodToken,lateToken].includes(p.get('id_token'))||p.get('client_id')!=='2009884613')return Response.json({error:'mock invalid'},{status:400});return Response.json({iss:'https://access.line.me',sub:'U'+(p.get('id_token')===goodToken?'a':'b').repeat(32),aud:'2009884613',exp:Math.floor(Date.now()/1000)+3600})};
+const cfg={host:'127.0.0.1',port:8821,modules:true,scriptPath:'src/worker.mjs',modulesRules:[{type:'ESModule',include:['**/*.mjs']}],compatibilityDate:process.env.BINGO_TEST_COMPAT_DATE||'2026-07-30',outboundService,durableObjects:{GAMES:{className:'BingoGame',useSQLite:true}},bindings:{MODE:'PROD',LIVE_ENABLED:'true',PUBLIC_ORIGIN:PUB,OPERATOR_ORIGIN:OP,SESSION_SECRET:SECRET,HOST_ACCESS_SECRET:HOST,MONITOR_ACCESS_SECRET:MON,LIFF_CHANNEL_ID:'2009884613',CALENDAR_JSON:JSON.stringify({[day]:'holiday'}),GAME_HTTP_CAP:'3500'}};const mf=new Miniflare(cfg);
 const base='/api/'+game+'/',results=[];let pc=0;
 const api=async(action,{origin=PUB,method='POST',token,body,cookie,expected=200,path=base+action}={})=>{let h={Origin:origin};if(token)h.Authorization='Bearer '+token;if(body)h['Content-Type']='application/json';if(cookie)h.Cookie=cookie;let r=await mf.dispatchFetch(OP+path,{method,headers:h,...(body?{body:JSON.stringify(body)}:{})});let data=await r.json();assert.equal(r.status,expected,action+':'+JSON.stringify(data));pc++;return {r,data}};
 const pass=x=>{results.push(x);console.log('PASS',x)};
@@ -18,9 +18,7 @@ try{
  let a=await api('session',{body:{idToken:goodToken}}),p=a.data.token;
  assert.equal(a.data.role,'player');assert.equal(a.r.headers.get('set-cookie'),null);assert.equal(a.r.headers.get('access-control-allow-origin'),PUB);assert(a.data.expiresAt>Date.now());pass('server-verified LINE token mapped to short-lived player Bearer, no cookie');
  let snapshot=await api('snapshot',{method:'GET',token:p});assert.equal(snapshot.data.player,null);
- let card=(await api('enter',{token:p,body:{}})).data.player.card;
- const p2=(await api('session',{body:{idToken:goodToken}})).data.token;
- assert.deepEqual((await api('enter',{token:p2,body:{}})).data.player.card,card);pass('display does not issue; same verified identity restores card');
+ await api('enter',{token:p,body:{},expected:409});
  await api('operator-session',{body:{secret:HOST},expected:403});
  await api('operator-session',{origin:OP,body:{secret:'incorrect'},expected:401});
  await api('lease',{token:p,body:{},expected:403});
@@ -32,6 +30,12 @@ try{
  await api('lease',{origin:OP,token:hOther,body:{},expected:409});
  const mt=(await api('monitor-session',{origin:OP,body:{secret:MON}})).data.token;
  await api('lease',{origin:OP,token:mt,body:{},expected:403});pass('separate operator/monitor secret auth, same SID restore, exclusive lease and player/monitor restriction');
+ const lobbyRes=await mf.dispatchFetch(OP+base+'lobby-ws',{headers:{Origin:PUB,Upgrade:'websocket'}});assert.equal(lobbyRes.status,101);const lobby=lobbyRes.webSocket;let lm=[];lobby.addEventListener('message',e=>lm.push(JSON.parse(e.data)));lobby.accept();
+ const open=(await api('open',{origin:OP,token:hRe,body:{commandId:crypto.randomUUID(),fence:hLease.fence,expectedSeq:0}})).data;assert.equal(open.phase,'reception');
+ await new Promise(r=>setTimeout(r,50));assert(lm.some(x=>x.phase==='waiting')&&lm.some(x=>x.phase==='reception'));assert(lm.every(x=>Object.keys(x).sort().join(',')==='id,phase,seq,type'));pass('phase-only lobby realtime reception');
+ let card=(await api('enter',{token:p,body:{}})).data.player.card;
+ const p2=(await api('session',{body:{idToken:goodToken}})).data.token;
+ assert.deepEqual((await api('enter',{token:p2,body:{}})).data.player.card,card);pass('display does not issue; same verified identity restores card');
  await api('snapshot',{origin:OP,method:'GET',token:p,expected:401});
  await api('ticket',{token:p,body:{}});
  const t=(await api('ticket',{token:p2,body:{}})).data.ticket;assert(/^[A-Za-z0-9_-]{43}$/.test(t));
@@ -40,14 +44,33 @@ try{
  let query=await upgrade(t,PUB,'?ticket='+t);assert.equal(query.status,426);
  let wsres=await upgrade(t);assert.equal(wsres.status,101);assert.equal(wsres.headers.get('sec-websocket-protocol'),'bingo-v1');const ws=wsres.webSocket;let msgs=[];ws.addEventListener('message',e=>msgs.push(JSON.parse(e.data)));ws.accept();
  let replay=await upgrade(t);assert.equal(replay.status,401);pass('cross-origin one-use ticket, wrong Origin/query rejected, protocol chosen, replay rejected');
- const s=(await api('start',{origin:OP,token:hRe,body:{commandId:crypto.randomUUID(),fence:hLease.fence,expectedSeq:0}})).data;
+ const s=(await api('start',{origin:OP,token:hRe,body:{commandId:crypto.randomUUID(),fence:hLease.fence,expectedSeq:open.seq}})).data;
+ const late=(await api('session',{body:{idToken:lateToken}})).data.token;
+ await api('enter',{token:late,body:{},expected:409});assert.deepEqual((await api('enter',{token:p2,body:{}})).data.player.card,card);
+ const prematureBase='/api/'+day+'-2/';const premature=(await api('operator-session',{origin:OP,token:hRe,body:{transfer:true},path:prematureBase+'operator-session'})).data.token;
+ const prematureFence=(await api('lease',{origin:OP,token:premature,body:{},path:prematureBase+'lease'})).data.lease.fence;
+ await api('open',{origin:OP,token:premature,body:{commandId:crypto.randomUUID(),expectedSeq:0,fence:prematureFence},path:prematureBase+'open',expected:409});
+ await api('release',{origin:OP,token:premature,body:{fence:prematureFence},path:prematureBase+'release'});
+ pass('late identity denied and existing card restored; next reception blocked until previous ends');
  const d=(await api('draw',{origin:OP,token:hRe,body:{commandId:crypto.randomUUID(),fence:hLease.fence,expectedSeq:s.seq}})).data;
  await new Promise(r=>setTimeout(r,100));assert(msgs.some(x=>x.type==='snapshot'));assert(msgs.some(x=>x.seq===d.seq&&x.kind==='draw'));
  pass('authenticated WS receives committed draw sequence');
  let seq=d.seq;
+ const paused=(await api('pause',{origin:OP,token:hRe,body:{commandId:crypto.randomUUID(),fence:hLease.fence,expectedSeq:seq}})).data;
+ await api('draw',{origin:OP,token:hRe,body:{commandId:crypto.randomUUID(),fence:hLease.fence,expectedSeq:paused.seq},expected:409});
+ await api('mark',{token:p2,body:{marks:card},expected:409});
+ const resumed=(await api('resume',{origin:OP,token:hRe,body:{commandId:crypto.randomUUID(),fence:hLease.fence,expectedSeq:paused.seq}})).data;seq=resumed.seq;
+ assert.equal(resumed.phase,'active');pass('pause/resume preserves exact history; no draw or claim submission during pause');
+
  for(let i=1;i<75;i++){seq=(await api('draw',{origin:OP,token:hRe,body:{commandId:crypto.randomUUID(),fence:hLease.fence,expectedSeq:seq}})).data.seq}
  const winner=(await api('mark',{token:p2,body:{marks:card}})).data.player;assert.equal(winner.prize,'未引換');
  const hostView=(await api('snapshot',{origin:OP,method:'GET',token:hRe})).data;assert.equal(hostView.players[winner.who],'未引換');
+ const ended=(await api('end',{origin:OP,token:hRe,body:{commandId:crypto.randomUUID(),fence:hLease.fence,expectedSeq:seq}})).data;assert.equal(ended.phase,'ended');
+ const nextBase='/api/'+day+'-2/';const nextSession=(await api('operator-session',{origin:OP,token:hRe,body:{transfer:true},path:nextBase+'operator-session'})).data;
+ const nextFence=(await api('lease',{origin:OP,token:nextSession.token,body:{},path:nextBase+'lease'})).data.lease.fence;
+ const nextOpen=(await api('open',{origin:OP,token:nextSession.token,body:{commandId:crypto.randomUUID(),expectedSeq:0,fence:nextFence},path:nextBase+'open'})).data;assert.equal(nextOpen.phase,'reception');
+ const nextStart=(await api('start',{origin:OP,token:nextSession.token,body:{commandId:crypto.randomUUID(),expectedSeq:nextOpen.seq,fence:nextFence},path:nextBase+'start'})).data;assert.equal(nextStart.phase,'active');
+ await new Promise(r=>setTimeout(r,50));assert(lm.some(x=>x.phase==='ended'));lobby.close(1000,'test');pass('next reception and start require prior ended; old winner can now redeem');
  const redeem={commandId:crypto.randomUUID(),fence:hLease.fence,who:winner.who};assert.equal((await api('claim',{origin:OP,token:hRe,body:redeem})).data.players[winner.who],'引換済');
  await api('claim',{origin:OP,token:hRe,body:{...redeem,commandId:crypto.randomUUID()},expected:409});
  await new Promise(r=>setTimeout(r,150));assert(msgs.some(x=>x.type==='snapshot'&&x.state.player?.prize==='未引換'));assert(msgs.some(x=>x.type==='snapshot'&&x.state.player?.prize==='引換済'));assert.equal((await api('snapshot',{method:'GET',token:p2})).data.player.prize,'引換済');
@@ -72,7 +95,7 @@ try{
  await api('snapshot',{token:rP,method:'GET',expected:401});
  const pubTest=(await api('session',{body:{idToken:goodToken}})).data.token;
  assert.equal((await api('snapshot',{token:pubTest,method:'GET'})).data.player,null);
- await api('enter',{token:pubTest,body:{}});
+ await api('enter',{token:pubTest,body:{},expected:409});
  await api('lease',{token:pubTest,body:{},expected:403});
  await api('host-link',{token:pubTest,body:{},expected:403});
  const testHost=(await api('operator-session',{origin:OP,body:{secret:HOST}})).data.token;
@@ -88,3 +111,4 @@ try{
  pass('time-bounded public test needs legitimate LINE token, no code, one round, separate state and automatic cutoff');
  console.log(JSON.stringify({all_passed:true,checks:results,api_calls:pc,line_verification:'MOCK ONLY (external network disabled)',production_changes:0}));
 }finally{await mf.dispose()}
+
