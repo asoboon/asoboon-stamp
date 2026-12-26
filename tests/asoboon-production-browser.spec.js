@@ -1452,10 +1452,11 @@ test('HOME shows manual refresh cooldown during 429 backoff instead of silently 
  await expect(retry).toBeVisible();
  await expect(page.locator('#v38Slots')).toContainText('自動で再確認中です');
  await retry.click();
- await expect.poll(()=>reads).toBe(3);
+ await page.waitForTimeout(250);
+ expect(reads).toBe(2); // A 429 cooldown must not be bypassed by retry taps.
  await retry.click();
  await page.waitForTimeout(200);
- expect(reads).toBe(3);
+ expect(reads).toBe(2);
 });
 test('Cold HOME starts crowd request before delayed business day resolves and issues it only once',async({page})=>{
  await installProduction(page);
@@ -5975,3 +5976,43 @@ test('Bingo touch guidance distinguishes eligible and punched cells without new 
  expect(calls).toBe(baseline);
  await page.screenshot({path:'/tmp/bingo-tap-guide-375.png'});
 });
+
+// Only accelerate the polling timers; keep the app's actual retry deadlines.
+async function installRecoveryClock(page){
+ await page.addInitScript(()=>{
+  const FixedDate=Date,base=FixedDate.now();window.__recoveryOffset=0;
+  window.Date=class extends FixedDate{constructor(...args){super(...(args.length?args:[base+window.__recoveryOffset]))}static now(){return base+window.__recoveryOffset}};
+  const native=window.setTimeout.bind(window);
+  window.setTimeout=(fn,ms,...args)=>native(fn,ms===5500?40:ms>=15000&&ms<=30000?500:ms,...args);
+ });
+}
+for(const status of [502,429]){
+ test(`HOME automatically recovers from ${status} without reload or unsafe retry`,async({page})=>{
+  await installProduction(page);await installRecoveryClock(page);
+  let recovered=false,reads=0,release;
+  const held=new Promise(resolve=>release=resolve);
+  const slots=[{waitTypeId:'0034',waitTypeName:'15時ご入場枠【WEB整理券】',usageDispType:'KeyONLINE_RECEPTION_ONLY',dispFlg:true,remaining:124,remainingVerified:true},{waitTypeId:'0033',waitTypeName:'15時15分頃入場時間【土休日特定日】',usageDispType:'KeySTORE_RECEPTION_ONLY',dispFlg:true,remaining:50,remainingVerified:true}];
+  await page.route(url=>url.searchParams.get('action')==='waitTypes',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,waitTypes:slots,publicReception:recovered?{verified:true,source:'AirWAIT-public-page',fetchedAt:'2026-10-03T03:01:31.000Z',isOpen:true,acceptingOnline:true,slots}:{verified:false,source:'AirWAIT-public-page',slots:[]}})}));
+  await page.route(url=>url.searchParams.get('action')==='crowdRemaining',async route=>{
+   reads++;
+   if(reads===1){await held;return route.fulfill({status,contentType:'application/json',body:JSON.stringify({ok:false,error:status===429?'RATE_LIMITED':'AIRWAIT_CROWD_EMPTY'})})}
+   return route.fallback();
+  });
+  await page.goto(BASE,{waitUntil:'domcontentloaded'});
+  try{
+   await expect(page.locator('#v38Slots')).toContainText('最新の受付枠を確認できませんでした');
+   await expect(page.locator('#v38Slots .v38-crowd-card')).toHaveCount(0);
+   await expect.poll(()=>reads).toBe(1);
+   if(status===429)await page.locator('#v615RetrySlots').click();
+  }finally{release()}
+  await page.waitForTimeout(650);
+  expect(reads).toBe(1);
+  await expect(page.locator('#v38Slots .v38-crowd-card')).toHaveCount(0);
+  recovered=true;
+  await page.evaluate(()=>window.__recoveryOffset=91000);
+  await expect.poll(()=>reads,{timeout:5000}).toBeGreaterThan(1);
+  await expect(page.locator('#v615SessionBoard')).toContainText('124人',{timeout:5000});
+  await expect(page.locator('#v615SessionBoard')).toContainText('50人');
+  await expect(page.locator('#v38Slots')).not.toContainText('最新の受付枠を確認できませんでした');
+ });
+}
