@@ -10,13 +10,13 @@ try{
  const today=new Date(Date.now()+32400000).toISOString().slice(0,10);
  const max=today==='2026-12-26'?6:3,records=[];
  for(let g=1;g<=max;g++){
-  const opened=await command('open',H,{hands:['rock','paper','scissors']});assert.equal(opened.id,g);
+  const opened=await command('open',H,{hand:'rock'});assert.equal(opened.id,g);
   const entered=await api('enter',{token:P,body:{game:g,hand:'paper'}});
   await command('lock',H);const end=await command('reveal',H,{stage:0});assert.equal(end.phase,'ended');assert.equal(end.maxGames,g>=3?max:3);
   const snap=await api('snapshot',{token:P,method:'GET'});assert.equal(snap.player.prize,'win');records.push({game:g,code:entered.player.code});
   if(g===1)await command('claim',H,{code:entered.player.code});
  }
- await command('open',H,{hands:['rock','paper','scissors']},409);
+ await command('open',H,{hand:'rock'},409);
  const final=await api('snapshot',{token:P,method:'GET'});assert.equal(final.history.length,max);
  for(const record of records){const row=final.history.find(x=>x.game===record.game);assert.equal(row.code,record.code);assert.equal(row.claimed,record.game===1)}
  console.log('PASS',max,'games; existing records and claims intact; extra games only on authorised date and small-test threshold');

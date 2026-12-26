@@ -1,5 +1,5 @@
 import {DurableObject} from 'cloudflare:workers';
-import {HANDS,validHands,validPlayerHands,evaluate,evaluateSequential} from './rules.mjs';
+import {HANDS,validHands,validPlayerHands,evaluate,evaluateSequential,outcome} from './rules.mjs';
 const te=new TextEncoder(),enc=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
 const dec=s=>Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')+'='.repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));
 const random=()=>enc(crypto.getRandomValues(new Uint8Array(32)));
@@ -46,7 +46,7 @@ export class JankenRoom extends DurableObject{
   if(this.testExtension===undefined)this.testExtension=Number(this.get('SELECT count(*) n FROM (SELECT 1 FROM players WHERE game<=3 LIMIT 31)').n)<=30;
   return this.testExtension?6:3
  }
- public(){const g=this.game(),id=g?.id||0;return {day:this.get("SELECT v FROM meta WHERE k='day'")?.v||day(),id,maxGames:this.maxGames(g),phase:g?.phase||'waiting',mode:g?.mode||'sequential',seq:this.m('seq'),revealed:g?JSON.parse(g.revealed):[],commitment:g?.commitment||null,nonce:g?.phase==='ended'&&JSON.parse(g.revealed).length===3?g.nonce:null,entries:id?Number(this.get('SELECT count(*) n FROM players WHERE game=?',id).n):0}}
+ public(){const g=this.game(),id=g?.id||0;return {day:this.get("SELECT v FROM meta WHERE k='day'")?.v||day(),id,maxGames:this.maxGames(g),phase:g?.phase||'waiting',mode:g?.mode==='legacy'?'legacy':'sequential',format:g?.mode||'single',nextFormat:'single',seq:this.m('seq'),revealed:g?JSON.parse(g.revealed):[],commitment:g?.commitment||null,nonce:g?.phase==='ended'&&JSON.parse(g.revealed).length===(g.mode==='single'?1:3)?g.nonce:null,entries:id?Number(this.get('SELECT count(*) n FROM players WHERE game=?',id).n):0}}
  player(p){return p?{game:p.game,code:p.code,picks:JSON.parse(p.picks),results:JSON.parse(p.result),prize:p.prize,claimed:!!p.claimed}:null}
  snapshot(a){const s=this.public();
  if(a?.role==='player'){s.player=this.player(this.get('SELECT * FROM players WHERE game=? AND sub=?',s.id,a.sub));s.history=this.all('SELECT * FROM players WHERE sub=? AND prize IS NOT NULL ORDER BY game DESC',a.sub).map(p=>this.player(p))}
@@ -67,7 +67,7 @@ export class JankenRoom extends DurableObject{
  if(action==='snapshot')return json(this.snapshot(a));
  if(action==='ticket'){const t=random(),h=await hash(t);this.ctx.storage.transactionSync(()=>{this.sql.exec('DELETE FROM tickets WHERE expires<?',Date.now());this.sql.exec('INSERT INTO tickets VALUES(?,?,?)',h,JSON.stringify(a),Date.now()+30000)});return json({ticket:t})}
  const x=await body(r);let notify=false,personal=false,claimedSub=null;
- let candidate=null;if(action==='open'){if(!validHands(x.hands))fail(400,'hands');const n=random();candidate={n,c:await hash(JSON.stringify(x.hands)+':'+n)}}
+ let candidate=null;if(action==='open'){if(!HANDS.includes(x.hand))fail(400,'hand');const hands=[x.hand],n=random();candidate={hands,n,c:await hash(JSON.stringify(hands)+':'+n)}}
  this.ctx.storage.transactionSync(()=>{
  const g=this.game(),id=g?.id||0;
  if(action==='enter'){if(a.role!=='player')fail(403,'role');if(!g||x.game!==id)fail(409,'game_changed');const picks=g.mode==='legacy'?(validPlayerHands(x.hands)?x.hands:null):(HANDS.includes(x.hand)?[x.hand]:null);if(!picks)fail(400,'hand');const old=this.get('SELECT * FROM players WHERE game=? AND sub=?',id,a.sub);if(old){const prior=JSON.parse(old.picks);if(g.mode==='legacy'?old.picks!==JSON.stringify(picks):prior[0]!==picks[0])fail(409,'already_entered');return}if(g.phase!=='open')fail(409,'closed');if(Number(this.get('SELECT count(*) n FROM players WHERE game=?',id).n)>=300)fail(429,'full');let code;do{code=random().slice(0,10)}while(this.get('SELECT 1 FROM players WHERE code=?',code));this.sql.exec('INSERT INTO players(game,sub,code,picks,result) VALUES(?,?,?,?,?)',id,a.sub,code,JSON.stringify(picks),'[]');personal=true;return}
@@ -75,18 +75,18 @@ export class JankenRoom extends DurableObject{
 
  if(a.role!=='host')fail(403,'role');if(typeof x.commandId!=='string'||!/^[-\w]{8,100}$/.test(x.commandId))fail(400,'id');const prev=this.get('SELECT * FROM commands WHERE id=?',x.commandId);if(prev){if(prev.actor!==a.sub||prev.act!==action)fail(409,'duplicate');return}
  if(action!=='claim'&&x.seq!==this.m('seq'))fail(409,'stale');
- if(action==='open'){if(id>=this.maxGames(g)||g&&g.phase!=='ended')fail(409,'active');this.sql.exec('INSERT INTO games(id,phase,hands,nonce,commitment,revealed,mode) VALUES(?,?,?,?,?,?,?)',id+1,'open',JSON.stringify(x.hands),candidate.n,candidate.c,'[]','sequential');this.set('current',id+1);notify=true}
+ if(action==='open'){if(id>=this.maxGames(g)||g&&g.phase!=='ended')fail(409,'active');this.sql.exec('INSERT INTO games(id,phase,hands,nonce,commitment,revealed,mode) VALUES(?,?,?,?,?,?,?)',id+1,'open',JSON.stringify(candidate.hands),candidate.n,candidate.c,'[]','single');this.set('current',id+1);notify=true}
  else if(action==='lock'){if(!g||g.phase!=='open')fail(409,'phase');this.sql.exec("UPDATE games SET phase='locked' WHERE id=?",id);notify=true}
  else if(action==='reveal'){
   if(!g||!(g.phase==='locked'||g.mode==='sequential'&&g.phase==='rescue'))fail(409,'phase');const shown=JSON.parse(g.revealed);if(shown.length>=3)fail(409,'ended');const stage=shown.length;
   if(g.mode==='sequential'&&stage>0&&x.stage!==stage)fail(409,'stale_stage');
   shown.push(JSON.parse(g.hands)[stage]);
   for(const p of this.all('SELECT * FROM players WHERE game=? AND prize IS NULL',id)){
-   const picks=JSON.parse(p.picks);const r=g.mode==='legacy'?evaluate(picks,shown):evaluateSequential(picks,shown,picks.length<=stage);
+   const picks=JSON.parse(p.picks);const r=g.mode==='single'?{result:[outcome(picks[0],shown[0])],prize:outcome(picks[0],shown[0])}:g.mode==='legacy'?evaluate(picks,shown):evaluateSequential(picks,shown,picks.length<=stage);
    this.sql.exec('UPDATE players SET result=?,prize=? WHERE game=? AND sub=?',JSON.stringify(r.result),r.prize,id,p.sub)
   }
   const unresolved=Number(this.get('SELECT count(*) n FROM players WHERE game=? AND prize IS NULL',id).n);
-  const phase=shown.length===3||g.mode==='sequential'&&unresolved===0?'ended':g.mode==='legacy'?'locked':'rescue';
+  const phase=g.mode==='single'||shown.length===3||g.mode==='sequential'&&unresolved===0?'ended':g.mode==='legacy'?'locked':'rescue';
   this.sql.exec('UPDATE games SET revealed=?,phase=? WHERE id=?',JSON.stringify(shown),phase,id);notify=true
  }
  else if(action==='claim'){const p=this.get('SELECT * FROM players WHERE code=?',x.code);if(!p?.prize||p.claimed)fail(409,'not_claimable');this.sql.exec('UPDATE players SET claimed=1 WHERE code=? AND claimed=0',x.code);claimedSub=p.sub}

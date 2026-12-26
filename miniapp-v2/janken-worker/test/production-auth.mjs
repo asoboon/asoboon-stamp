@@ -11,7 +11,7 @@ try{
  const authRes=await mf.dispatchFetch(OP+'/api/session',{method:'POST',headers:{Origin:OP,'Content-Type':'application/json'},body:JSON.stringify({role:'host',grant})});assert.equal(authRes.status,200);const host=(await authRes.json()).token;const cookie=authRes.headers.get('set-cookie').split(';')[0];assert(authRes.headers.get('set-cookie').includes('HttpOnly'));
  const resumed=await mf.dispatchFetch(OP+'/api/session',{method:'POST',headers:{Origin:OP,Cookie:cookie,'Content-Type':'application/json'},body:JSON.stringify({role:'host'})});assert.equal(resumed.status,200);assert.equal((await resumed.json()).token,host);
  const player=(await call('session',{body:{idToken:'test-synthetic-valid-token'}})).token;
- const op=await call('open',{origin:OP,token:host,body:{seq:0,commandId:crypto.randomUUID(),hands:['rock','scissors','rock']}});assert(!('hands' in op));assert(!op.nonce);assert.equal(op.revealed.length,0);
+ const op=await call('open',{origin:OP,token:host,body:{seq:0,commandId:crypto.randomUUID(),hand:'rock'}});assert(!('hands' in op));assert(!op.nonce);assert.equal(op.revealed.length,0);
  await call('snapshot',{token:host,method:'GET',status:401});await call('snapshot',{origin:OP,token:player,method:'GET',status:401});
  await call('enter',{token:player,body:{game:1,hands:['rock','rock','paper']},status:400});
  await call('enter',{token:player,body:{game:1,hand:'rock'}});
