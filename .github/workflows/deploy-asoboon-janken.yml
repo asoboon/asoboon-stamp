@@ -36,6 +36,7 @@ jobs:
           git cat-file -e 1765f18a03fa2aeb1e6939ca049b8f06edce40a1^{commit} || git fetch --no-tags --depth=1 origin 1765f18a03fa2aeb1e6939ca049b8f06edce40a1
           node test/migration-rollover.mjs
           node test/staff-device.mjs
+          node test/staff-device.mjs --transition
           node test/staff-device-expiry.mjs
           for f in index.html app.js style.css clock.js; do cmp public/"$f" ../production/janken/"$f"; done
       - name: Deploy dedicated Janken Worker only

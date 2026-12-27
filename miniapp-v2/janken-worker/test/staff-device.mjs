@@ -3,12 +3,14 @@ import {createHmac} from 'node:crypto';
 import {Miniflare} from 'miniflare';
 const OP='http://127.0.0.1:8879',PUB='https://asoboon.github.io';
 const SECRET='synthetic-session-key-not-for-production-32',HOST='synthetic-host-key-not-for-production-32',ADMIN='synthetic-admin-key-not-for-production-32',KEY='synthetic-device-key-not-for-production-32';
-const mf=new Miniflare({host:'127.0.0.1',port:8879,modules:true,scriptPath:'src/worker.mjs',modulesRules:[{type:'ESModule',include:['**/*.mjs']}],compatibilityDate:'2026-07-30',durableObjects:{GAMES:{className:'JankenRoom',useSQLite:true},STAFF_REGISTRY:{className:'StaffRegistry',useSQLite:true}},bindings:{MODE:'LAB',LIVE_ENABLED:'true',PUBLIC_ORIGIN:PUB,OPERATOR_ORIGIN:OP,SESSION_SECRET:SECRET,HOST_ACCESS_SECRET:HOST,STAFF_DEVICE_ENABLED:'true',STAFF_DEVICE_REQUIRED:'true',STAFF_DEVICE_KEY:KEY,STAFF_DEVICE_ADMIN_SECRET:ADMIN}});
+const transitional=process.argv.includes('--transition');
+const mf=new Miniflare({host:'127.0.0.1',port:8879,modules:true,scriptPath:'src/worker.mjs',modulesRules:[{type:'ESModule',include:['**/*.mjs']}],compatibilityDate:'2026-07-30',durableObjects:{GAMES:{className:'JankenRoom',useSQLite:true},STAFF_REGISTRY:{className:'StaffRegistry',useSQLite:true}},bindings:{MODE:'LAB',LIVE_ENABLED:'true',PUBLIC_ORIGIN:PUB,OPERATOR_ORIGIN:OP,SESSION_SECRET:SECRET,HOST_ACCESS_SECRET:HOST,STAFF_DEVICE_ENABLED:'true',STAFF_DEVICE_REQUIRED:transitional?'false':'true',STAFF_DEVICE_KEY:KEY,STAFF_DEVICE_ADMIN_SECRET:ADMIN}});
 let n=0;
 async function call(a,{origin=OP,token,cookie,body={},status=200,method='POST'}={}){const r=await mf.dispatchFetch(OP+'/api/'+a,{method,headers:{Origin:origin,...(token?{Authorization:'Bearer '+token}:{}),...(cookie?{Cookie:cookie}:{}),...(method==='POST'?{'Content-Type':'application/json'}:{})},...(method==='POST'?{body:JSON.stringify(body)}:{})});const x=await r.json();assert.equal(r.status,status,a+': '+JSON.stringify(x));n++;return {x,cookie:r.headers.get('set-cookie')?.split(';')[0],setCookie:r.headers.get('set-cookie')}}
 try{
  const grant=createHmac('sha256',HOST).update('asoboon-janken-staff-link-v1').digest('base64url');
- await call('session',{body:{role:'host'},status:401});await call('session',{body:{role:'host',grant},status:401});
+ await call('session',{body:{role:'host'},status:401});
+ if(transitional){const legacy=await call('session',{body:{role:'host',grant}});await call('snapshot',{token:legacy.x.token,method:'GET'});await call('session',{cookie:legacy.cookie,body:{role:'host'}})}else await call('session',{body:{role:'host',grant},status:401});
  await call('device-admin-login',{origin:PUB,body:{secret:ADMIN},status:403});
  await call('device-admin-login',{body:{secret:'wrong'},status:401});
  await call('device-admin-list',{method:'GET',status:401});
