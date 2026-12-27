@@ -13,6 +13,8 @@ try{
  if(transitional){const legacy=await call('session',{body:{role:'host',grant}});await call('snapshot',{token:legacy.x.token,method:'GET'});await call('session',{cookie:legacy.cookie,body:{role:'host'}})}else await call('session',{body:{role:'host',grant},status:401});
  await call('device-admin-login',{origin:PUB,body:{secret:ADMIN},status:403});
  await call('device-admin-login',{body:{secret:'wrong'},status:401});
+ for(let i=0;i<19;i++)await call('device-admin-login',{body:{secret:'wrong'},status:401});
+ await call('device-admin-login',{body:{secret:'wrong'},status:429});
  await call('device-admin-list',{method:'GET',status:401});
  const admin=(await call('device-admin-login',{body:{secret:ADMIN}})).cookie;
  let x=(await call('device-admin-list',{method:'GET',cookie:admin})).x;assert.equal(x.devices.length,0);
