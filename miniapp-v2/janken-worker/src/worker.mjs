@@ -1,4 +1,6 @@
 import {DurableObject} from 'cloudflare:workers';
+import {StaffRegistry} from './staff-registry.mjs';
+export {StaffRegistry};
 import {HANDS,validHands,validPlayerHands,evaluate,evaluateSequential,outcome} from './rules.mjs';
 const te=new TextEncoder(),enc=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
 const dec=s=>Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')+'='.repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));
@@ -7,11 +9,25 @@ const hash=async s=>enc(await crypto.subtle.digest('SHA-256',te.encode(s)));
 const hmac=async(s,x)=>new Uint8Array(await crypto.subtle.sign('HMAC',await crypto.subtle.importKey('raw',te.encode(s),{name:'HMAC',hash:'SHA-256'},false,['sign']),te.encode(x)));
 const same=(a,b)=>a.length===b.length&&a.reduce((n,v,i)=>n|(v^b[i]),0)===0;
 async function sign(secret,o){const a=enc(te.encode(JSON.stringify(o)));return a+'.'+enc(await hmac(secret,a))}
-async function auth(secret,t){try{if(t.length>4096)return null;const [a,b,c]=t.split('.');if(c||!same(dec(b),await hmac(secret,a)))return null;const x=JSON.parse(new TextDecoder().decode(dec(a)));return x.exp>Date.now()&&['host','player'].includes(x.role)?x:null}catch{return null}}
+async function auth(secret,t,roles=['host','player']){try{if(t.length>4096)return null;const [a,b,c]=t.split('.');if(c||!same(dec(b),await hmac(secret,a)))return null;const x=JSON.parse(new TextDecoder().decode(dec(a)));return x.exp>Date.now()&&roles.includes(x.role)?x:null}catch{return null}}
 const json=(x,status=200,headers={})=>Response.json(x,{status,headers:{'Cache-Control':'no-store',...headers}});
 const fail=(status,code)=>{throw Object.assign(Error(code),{status})};
 const day=()=>new Date(Date.now()+32400000).toISOString().slice(0,10);
 const proto='janken-v1';
+// Device registration is staged with separate feature configuration. Never enable it implicitly.
+const staffEnabled=env=>env.STAFF_DEVICE_ENABLED==='true';
+const staffRequired=env=>env.STAFF_DEVICE_REQUIRED==='true';
+function staffConfigured(env){const ks=[env.STAFF_DEVICE_KEY,env.STAFF_DEVICE_ADMIN_SECRET,env.SESSION_SECRET,env.HOST_ACCESS_SECRET];return !!env.STAFF_REGISTRY&&ks.every(k=>typeof k==='string'&&k.length>=32)&&new Set(ks).size===4}
+const opaque=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{43}$/.test(x);
+const deviceId=()=>enc(crypto.getRandomValues(new Uint8Array(16)));
+const cookie=(r,n)=>(r.headers.get('cookie')||'').split(';').map(z=>z.trim()).find(z=>z.startsWith(n+'='))?.slice(n.length+1)||'';
+const cookieHeader=(u,n,v,max)=>n+'='+v+'; Path=/api/; HttpOnly; SameSite=Strict; Max-Age='+max+(u.protocol==='https:'?'; Secure':'');
+const staffHash=async(env,kind,token)=>enc(await hmac(env.STAFF_DEVICE_KEY,kind+':'+token));
+function registry(env,path,method='GET',data){return env.STAFF_REGISTRY.getByName('asoboon-staff-devices-v1').fetch(new Request('https://staff-registry.internal/'+path,{method,...(data?{headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})}))}
+async function deviceFromRequest(r,env){if(!staffEnabled(env)||!staffConfigured(env))return null;const t=cookie(r,'janken_device');if(!opaque(t))return null;const rr=await registry(env,'check','POST',{hash:await staffHash(env,'device',t)});if(!rr.ok)return null;return rr.json()}
+async function deviceAllowed(env,id){if(!staffEnabled(env)||!staffConfigured(env)||!id)return false;const rr=await registry(env,'check-id','POST',{id});return rr.ok}
+async function adminFromRequest(r,env){if(!staffEnabled(env)||!staffConfigured(env))return null;const a=await auth(env.STAFF_DEVICE_ADMIN_SECRET,cookie(r,'janken_device_admin'),['staff-admin']);return a?.origin===env.OPERATOR_ORIGIN?a:null}
+
 // Keep the original JST-day request caps; reserve actual capacity for a full new event.
 const LIMITS={auth:1800,status:5000,connections:2400,api:7500,playerApi:7200},OPEN_RESERVE={auth:300,status:300,connections:600,api:1200};
 async function body(r){let t=await r.text();if(t.length>12000)fail(413,'body');try{return t?JSON.parse(t):{}}catch{fail(400,'body')}}
@@ -62,10 +78,12 @@ export class JankenRoom extends DurableObject{
  // Existing participant state is sent only to their session, never an aggregate of hands.
  personal(a){for(const ws of this.ctx.getWebSockets())try{const h=ws.deserializeAttachment();if(h?.exp&&h.exp<=Date.now()){ws.close(1008,'expired');continue}if(h?.role==='player'&&h?.sub===a.sub)ws.send(JSON.stringify({type:'state',state:this.snapshot(h)}));if(h?.role==='host')ws.send(JSON.stringify({type:'state',state:this.snapshot(h)}))}catch{}}
  async earlierAlarm(t){const a=await this.ctx.storage.getAlarm();if(a===null||a>t)await this.ctx.storage.setAlarm(t)}
- async fetch(r){try{const u=new URL(r.url),action=u.pathname.split('/').at(-1),a=JSON.parse(r.headers.get('x-janken-auth')||'null');const d=r.headers.get('x-janken-day');if(d)this.sql.exec("INSERT OR IGNORE INTO meta VALUES ('day',?)",d);if(action==='auth-budget'){this.budget('auth',LIMITS.auth);return json({ok:true})}
+ async fetch(r){try{const u=new URL(r.url),action=u.pathname.split('/').at(-1),a=JSON.parse(r.headers.get('x-janken-auth')||'null');const d=r.headers.get('x-janken-day');if(d)this.sql.exec("INSERT OR IGNORE INTO meta VALUES ('day',?)",d);if(action==='staff-device-revoke'){const x=await body(r);if(typeof x.id!=='string'||!/^[A-Za-z0-9_-]{22}$/.test(x.id))fail(400,'device');let count=0;for(const ws of this.ctx.getWebSockets()){try{const a=ws.deserializeAttachment();if(a?.role==='host'&&a.deviceId===x.id){ws.send(JSON.stringify({type:'device-revoked'}));ws.close(1008,'device_revoked');count++}}catch{}}return json({ok:true,count})}
+ if(action==='auth-budget'){this.budget('auth',LIMITS.auth);return json({ok:true})}
  if(action==='status'){this.budget('status',LIMITS.status);return json(this.public())}
  if(action==='ws'){
   let role=null;const raw=r.headers.get('x-janken-ticket');if(raw){const h=await hash(raw);this.ctx.storage.transactionSync(()=>{const t=this.get('SELECT * FROM tickets WHERE hash=?',h);if(!t||t.expires<Date.now())fail(401,'ticket');role=JSON.parse(t.auth);if(role.origin!==r.headers.get('x-janken-origin'))fail(401,'ticket_origin');this.sql.exec('DELETE FROM tickets WHERE hash=?',h)})}
+  if(role?.role==='host'&&(role.deviceId||staffRequired(this.env))&&!(await deviceAllowed(this.env,role.deviceId)))fail(401,'device_revoked');
   if(this.ctx.getWebSockets().length>=340)fail(429,'connections');this.budget('connections',LIMITS.connections);
   const [client,server]=Object.values(new WebSocketPair());this.ctx.acceptWebSocket(server);server.serializeAttachment(role||{role:'public'});server.send(JSON.stringify({type:'state',state:this.snapshot(role)}));return new Response(null,{status:101,webSocket:client,headers:{'Sec-WebSocket-Protocol':proto}})
  }
@@ -116,26 +134,43 @@ export default {async fetch(r,env){
  if(u.origin!==op)return answer({error:'origin'},403);
  if(u.pathname==='/health')return answer({service:'asoboon-janken',live,lab});
  if(r.method==='OPTIONS'){if(!pubReq)return answer({error:'cors'},403);return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':pub,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization','Access-Control-Max-Age':'600','Vary':'Origin'}})}
- if(!u.pathname.startsWith('/api/')){if(env.ASSETS&&['/','/host','/wall','/index.html','/app.js','/style.css','/clock.js'].includes(u.pathname))return env.ASSETS.fetch(new Request(new URL(['/host','/wall','/'].includes(u.pathname)?'/index.html':u.pathname,u),r));return answer({error:'not_found'},404)}
+ if(!u.pathname.startsWith('/api/')){if(env.ASSETS&&staffEnabled(env)&&staffConfigured(env)&&['/staff-devices','/staff-devices.html','/staff-devices.js'].includes(u.pathname))return env.ASSETS.fetch(new Request(new URL(u.pathname==='/staff-devices'?'/staff-devices.html':u.pathname,u),r));if(env.ASSETS&&['/','/host','/wall','/index.html','/app.js','/style.css','/clock.js'].includes(u.pathname))return env.ASSETS.fetch(new Request(new URL(['/host','/wall','/'].includes(u.pathname)?'/index.html':u.pathname,u),r));return answer({error:'not_found'},404)}
  if((!live&&!lab)||!env.SESSION_SECRET||env.SESSION_SECRET.length<32)return answer({error:'disabled'},503);
  if(!pubReq&&!opReq)return answer({error:'origin'},403);
  const action=u.pathname.split('/').at(-1);const date=day(),stub=env.GAMES.getByName(date);const h=new Headers();h.set('x-janken-day',date);
  const send=(act,method='GET',data)=>stub.fetch(new Request(new URL('/internal/'+act,u),{method,headers:h,...(data?{body:JSON.stringify(data)}:{})}));
  if(action==='status'&&r.method==='GET')return wrap(await send('status'));
+ // Staff-only endpoints: same-origin POST, explicit short admin session, separate registry.
+ if(action.startsWith('device-')){
+  if(!staffEnabled(env)||!staffConfigured(env))return answer({error:'device_disabled'},503);
+  if(!opReq||r.method==='POST'&&origin!==op)return answer({error:'origin'},403);
+  if(action==='device-admin-login'&&r.method==='POST'){const rate=await registry(env,'admin-rate','POST',{});if(!rate.ok)return answer({error:'admin_rate'},429);const x=await body(r);if(typeof x.secret!=='string'||x.secret.length>1024||!same(await hmac(env.STAFF_DEVICE_ADMIN_SECRET,x.secret),await hmac(env.STAFF_DEVICE_ADMIN_SECRET,env.STAFF_DEVICE_ADMIN_SECRET)))return answer({error:'auth'},401);const t=await sign(env.STAFF_DEVICE_ADMIN_SECRET,{role:'staff-admin',origin:op,exp:Date.now()+15*60000});return json({ok:true},200,{'Set-Cookie':cookieHeader(u,'janken_device_admin',t,900)})}
+  if(action==='device-enroll'&&r.method==='POST'){const x=await body(r);if(!opaque(x.invite))return answer({error:'invite_invalid'},401);const t=random(),id=deviceId();const rr=await registry(env,'enroll','POST',{inviteHash:await staffHash(env,'invite',x.invite),deviceHash:await staffHash(env,'device',t),id});if(!rr.ok)return answer({error:rr.status===401?'invite_invalid':'enrollment_failed'},rr.status);const d=await rr.json();return json({ok:true,expiresAt:d.expiresAt},200,{'Set-Cookie':cookieHeader(u,'janken_device',t,30*86400)})}
+  if(!(await adminFromRequest(r,env)))return answer({error:'admin_auth'},401);
+  if(action==='device-admin-list'&&r.method==='GET')return registry(env,'list');
+  if(action==='device-admin-invite'&&r.method==='POST'){const x=await body(r),t=random();const rr=await registry(env,'issue','POST',{hash:await staffHash(env,'invite',t),label:typeof x.label==='string'?x.label.trim():''});if(!rr.ok)return rr;const y=await rr.json();return json({ok:true,expiresAt:y.expiresAt,link:op+'/host#deviceInvite='+t})}
+  if(action==='device-admin-revoke'&&r.method==='POST'){const x=await body(r);const rr=await registry(env,'revoke','POST',{id:x.id});if(!rr.ok)return rr;const dates=[date,new Date(Date.now()+32400000-86400000).toISOString().slice(0,10)];const close=await Promise.all(dates.map(d=>env.GAMES.getByName(d).fetch(new Request('https://janken.internal/internal/staff-device-revoke',{method:'POST',headers:{'Content-Type':'application/json','x-janken-day':d},body:JSON.stringify({id:x.id})})).catch(()=>null)));const results=await Promise.all(close.map(q=>q?.ok?q.json():null));return json({ok:true,id:x.id,connectionsClosed:close.every(q=>q?.ok),closedCount:results.reduce((n,v)=>n+(v?.count||0),0)})}
+  if(action==='device-admin-logout'&&r.method==='POST')return json({ok:true},200,{'Set-Cookie':cookieHeader(u,'janken_device_admin','',0)});
+  return answer({error:'not_found'},404)
+ }
+
  if(action==='session'&&r.method==='POST'){const v=await body(r);let a;
  if(v.role==='host'){
   if(!opReq||!env.HOST_ACCESS_SECRET||env.HOST_ACCESS_SECRET.length<32)return answer({error:'auth'},401);
-  const cookie=(r.headers.get('cookie')||'').split(';').map(z=>z.trim()).find(z=>z.startsWith('janken_staff='))?.slice(13)||'';
-  const cached=await auth(env.SESSION_SECRET,cookie);
-  if(!v.grant&&!v.secret&&cached?.role==='host'&&cached.day===day()&&cached.origin===op)return answer({token:cookie,expiresAt:cached.exp,role:'host'});
-  let permitted=false;if(typeof v.grant==='string'&&/^[A-Za-z0-9_-]{43}$/.test(v.grant))permitted=same(dec(v.grant),await hmac(env.HOST_ACCESS_SECRET,'asoboon-janken-staff-link-v1'));
-  if(typeof v.secret==='string'&&v.secret.length<=1024)permitted=permitted||same(await hmac(env.SESSION_SECRET,v.secret),await hmac(env.SESSION_SECRET,env.HOST_ACCESS_SECRET));
-  if(!permitted)return answer({error:'auth'},401);a={role:'host',sub:'staff'}
+  if((staffEnabled(env)||staffRequired(env))&&!staffConfigured(env))return answer({error:'device_config'},503);
+  const existing=cookie(r,'janken_staff'),cached=await auth(env.SESSION_SECRET,existing),device=await deviceFromRequest(r,env);
+  if(device){if(!v.grant&&!v.secret&&cached?.role==='host'&&cached.day===day()&&cached.origin===op&&cached.deviceId===device.id)return answer({token:existing,expiresAt:cached.exp,role:'host'});a={role:'host',sub:'staff',deviceId:device.id};}
+  else{if(staffRequired(env))return answer({error:'device_required'},401);if(!v.grant&&!v.secret&&cached?.role==='host'&&cached.day===day()&&cached.origin===op&&!cached.deviceId)return answer({token:existing,expiresAt:cached.exp,role:'host'});
+   let permitted=false;if(typeof v.grant==='string'&&/^[A-Za-z0-9_-]{43}$/.test(v.grant))permitted=same(dec(v.grant),await hmac(env.HOST_ACCESS_SECRET,'asoboon-janken-staff-link-v1'));
+   if(typeof v.secret==='string'&&v.secret.length<=1024)permitted=permitted||same(await hmac(env.SESSION_SECRET,v.secret),await hmac(env.SESSION_SECRET,env.HOST_ACCESS_SECRET));
+   if(!permitted)return answer({error:'auth'},401);a={role:'host',sub:'staff'};}
+
  }
  else{if(!pubReq&&!lab)return answer({error:'origin'},403);const adm=await send('auth-budget','POST');if(!adm.ok)return wrap(adm);const sub=lab&&typeof v.testId==='string'?await hash(v.testId):await line(v.idToken,env);if(!sub)return answer({error:'auth'},401);a={role:'player',sub}}
  a.day=day();a.origin=origin||op;a.exp=Date.now()+4*3600000;const issued=await sign(env.SESSION_SECRET,a);const head=a.role==='host'?{'Set-Cookie':'janken_staff='+issued+'; Path=/api/; HttpOnly; SameSite=Strict; Max-Age=14400'+(u.protocol==='https:'?'; Secure':'')}:{};return wrap(json({token:issued,expiresAt:a.exp,role:a.role},200,head))}
  if(action==='ws'){if(r.method!=='GET'||r.headers.get('upgrade')?.toLowerCase()!=='websocket'||!origin)fail(426,'upgrade');const p=(r.headers.get('sec-websocket-protocol')||'').split(',').map(x=>x.trim());if(p[0]!==proto||p.length>2||p[1]&&!/^tkt-[A-Za-z0-9_-]{43}$/.test(p[1]))fail(401,'ticket');h.set('upgrade','websocket');h.set('sec-websocket-protocol',proto);h.set('x-janken-origin',origin);if(p[1])h.set('x-janken-ticket',p[1].slice(4));return send('ws')}
  const a=await auth(env.SESSION_SECRET,(r.headers.get('authorization')||'').replace(/^Bearer /,''));if(!a||a.day!==day()||a.role==='host'&&!opReq||a.role==='player'&&!pubReq&&!lab)fail(401,'session');
+ if(a.role==='host'&&(a.deviceId||staffRequired(env))){const d=await deviceFromRequest(r,env);if(!d||a.deviceId!==d.id)fail(401,'device_revoked')}
  if(!['snapshot','ticket','enter','pick','open','lock','reveal','claim'].includes(action))fail(404,'action');
  if(action==='snapshot'?r.method!=='GET':r.method!=='POST')fail(405,'method');
  h.set('x-janken-auth',JSON.stringify(a));return wrap(await send(action,r.method,r.method==='POST'?await body(r):undefined));

@@ -4,7 +4,7 @@ const OP='http://127.0.0.1:8877',PUB='https://asoboon.github.io',SECRET='local-s
 const source=await readFile('src/worker.mjs','utf8'),rules=await readFile('src/rules.mjs','utf8');
 // Previous deployed code pinned to verified release PR254; no real storage accessed.
 const old=execFileSync('git',['show','1765f18a03fa2aeb1e6939ca049b8f06edce40a1:miniapp-v2/janken-worker/src/worker.mjs'],{encoding:'utf8'});
-await writeFile(join(root,'rules.mjs'),rules);
+await writeFile(join(root,'rules.mjs'),rules);await writeFile(join(root,'staff-registry.mjs'),await readFile('src/staff-registry.mjs','utf8'));
 const writeVersion=async(src,date)=>writeFile(join(root,'worker.mjs'),src.replace(/const day=\(\)=>new Date\(Date\.now\(\)\+32400000\)\.toISOString\(\)\.slice\(0,10\);/,`const day=()=>${JSON.stringify(date)};`));
 const config={host:'127.0.0.1',port:0,modules:true,modulesRoot:root,scriptPath:join(root,'worker.mjs'),modulesRules:[{type:'ESModule',include:['**/*.mjs']}],compatibilityDate:'2026-07-30',durableObjects:{GAMES:{className:'JankenRoom',useSQLite:true}},durableObjectsPersist:join(root,'storage'),bindings:{MODE:'LAB',LIVE_ENABLED:'false',PUBLIC_ORIGIN:PUB,OPERATOR_ORIGIN:OP,SESSION_SECRET:SECRET,HOST_ACCESS_SECRET:HOST,LIFF_CHANNEL_ID:'2009884613'}};
 let mf,seq=0,H,P;
