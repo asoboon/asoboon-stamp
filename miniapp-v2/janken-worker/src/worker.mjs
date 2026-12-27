@@ -12,6 +12,9 @@ const json=(x,status=200,headers={})=>Response.json(x,{status,headers:{'Cache-Co
 const fail=(status,code)=>{throw Object.assign(Error(code),{status})};
 const day=()=>new Date(Date.now()+32400000).toISOString().slice(0,10);
 const proto='janken-v1';
+// Dedicated rate state within the existing DO namespace; no customer/game data is touched.
+const PIN_ROOM='staff-pin-rate-v1',PIN_IP_CAP=5,PIN_IP_MS=15*60000,PIN_HOUR_CAP=20,PIN_DAY_CAP=30;
+const validPin=x=>typeof x==='string'&&/^[0-9]{4}$/.test(x);
 // Keep the original JST-day request caps; reserve actual capacity for a full new event.
 const LIMITS={auth:1800,status:5000,connections:2400,api:7500,playerApi:7200},OPEN_RESERVE={auth:300,status:300,connections:600,api:1200};
 async function body(r){let t=await r.text();if(t.length>12000)fail(413,'body');try{return t?JSON.parse(t):{}}catch{fail(400,'body')}}
@@ -62,7 +65,22 @@ export class JankenRoom extends DurableObject{
  // Existing participant state is sent only to their session, never an aggregate of hands.
  personal(a){for(const ws of this.ctx.getWebSockets())try{const h=ws.deserializeAttachment();if(h?.exp&&h.exp<=Date.now()){ws.close(1008,'expired');continue}if(h?.role==='player'&&h?.sub===a.sub)ws.send(JSON.stringify({type:'state',state:this.snapshot(h)}));if(h?.role==='host')ws.send(JSON.stringify({type:'state',state:this.snapshot(h)}))}catch{}}
  async earlierAlarm(t){const a=await this.ctx.storage.getAlarm();if(a===null||a>t)await this.ctx.storage.setAlarm(t)}
- async fetch(r){try{const u=new URL(r.url),action=u.pathname.split('/').at(-1),a=JSON.parse(r.headers.get('x-janken-auth')||'null');const d=r.headers.get('x-janken-day');if(d)this.sql.exec("INSERT OR IGNORE INTO meta VALUES ('day',?)",d);if(action==='auth-budget'){this.budget('auth',LIMITS.auth);return json({ok:true})}
+ async fetch(r){try{const u=new URL(r.url),action=u.pathname.split('/').at(-1),a=JSON.parse(r.headers.get('x-janken-auth')||'null');const d=r.headers.get('x-janken-day');if(d)this.sql.exec("INSERT OR IGNORE INTO meta VALUES ('day',?)",d);if(action==='staff-pin-auth'){
+  if(r.method!=='POST'||!validPin(this.env.STAFF_PIN))return json({error:'pin_unavailable'},503);
+  const x=await body(r);if(!validPin(x.pin)||typeof x.ip!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(x.ip))return json({error:'auth'},401);
+  const now=Date.now(),cut=now-86400000,correct=same(te.encode(x.pin),te.encode(this.env.STAFF_PIN));
+  this.sql.exec('CREATE TABLE IF NOT EXISTS staff_pin_failures(ip TEXT NOT NULL,at INTEGER NOT NULL)');
+  this.sql.exec('CREATE INDEX IF NOT EXISTS staff_pin_failures_at ON staff_pin_failures(at)');
+  this.sql.exec('CREATE INDEX IF NOT EXISTS staff_pin_failures_ip ON staff_pin_failures(ip,at)');
+  return this.ctx.storage.transactionSync(()=>{
+    this.sql.exec('DELETE FROM staff_pin_failures WHERE at<=?',cut);
+    const ip=Number(this.get('SELECT count(*) n FROM staff_pin_failures WHERE ip=? AND at>?',x.ip,now-PIN_IP_MS).n),hour=Number(this.get('SELECT count(*) n FROM staff_pin_failures WHERE at>?',now-3600000).n),total=Number(this.get('SELECT count(*) n FROM staff_pin_failures').n);
+    if(ip>=PIN_IP_CAP||hour>=PIN_HOUR_CAP||total>=PIN_DAY_CAP)return json({error:'pin_rate'},429);
+    if(!correct){this.sql.exec('INSERT INTO staff_pin_failures VALUES (?,?)',x.ip,now);return json({error:'auth'},401)}
+    return json({ok:true});
+  })
+ }
+ if(action==='auth-budget'){this.budget('auth',LIMITS.auth);return json({ok:true})}
  if(action==='status'){this.budget('status',LIMITS.status);return json(this.public())}
  if(action==='ws'){
   let role=null;const raw=r.headers.get('x-janken-ticket');if(raw){const h=await hash(raw);this.ctx.storage.transactionSync(()=>{const t=this.get('SELECT * FROM tickets WHERE hash=?',h);if(!t||t.expires<Date.now())fail(401,'ticket');role=JSON.parse(t.auth);if(role.origin!==r.headers.get('x-janken-origin'))fail(401,'ticket_origin');this.sql.exec('DELETE FROM tickets WHERE hash=?',h)})}
@@ -127,9 +145,17 @@ export default {async fetch(r,env){
   if(!opReq||!env.HOST_ACCESS_SECRET||env.HOST_ACCESS_SECRET.length<32)return answer({error:'auth'},401);
   const cookie=(r.headers.get('cookie')||'').split(';').map(z=>z.trim()).find(z=>z.startsWith('janken_staff='))?.slice(13)||'';
   const cached=await auth(env.SESSION_SECRET,cookie);
-  if(!v.grant&&!v.secret&&cached?.role==='host'&&cached.day===day()&&cached.origin===op)return answer({token:cookie,expiresAt:cached.exp,role:'host'});
+  if(!v.grant&&!v.secret&&v.pin===undefined&&cached?.role==='host'&&cached.day===day()&&cached.origin===op)return answer({token:cookie,expiresAt:cached.exp,role:'host'});
   let permitted=false;if(typeof v.grant==='string'&&/^[A-Za-z0-9_-]{43}$/.test(v.grant))permitted=same(dec(v.grant),await hmac(env.HOST_ACCESS_SECRET,'asoboon-janken-staff-link-v1'));
   if(typeof v.secret==='string'&&v.secret.length<=1024)permitted=permitted||same(await hmac(env.SESSION_SECRET,v.secret),await hmac(env.SESSION_SECRET,env.HOST_ACCESS_SECRET));
+  if(!permitted&&v.pin!==undefined){
+   if(origin!==op||!validPin(v.pin))return answer({error:'auth'},401);
+   if(!validPin(env.STAFF_PIN))return answer({error:'pin_unavailable'},503);
+   // This is Cloudflare's edge-set connecting IP, not an untrusted forwarded header. No raw IP stored.
+   const ip=enc(await hmac(env.SESSION_SECRET,'staff-pin-ip:'+String(r.headers.get('CF-Connecting-IP')||'unknown').slice(0,128)));
+   const rr=await env.GAMES.getByName(PIN_ROOM).fetch(new Request('https://janken.internal/internal/staff-pin-auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:v.pin,ip})}));
+   if(!rr.ok)return answer({error:rr.status===429?'pin_rate':rr.status===503?'pin_unavailable':'auth'},rr.status);permitted=true;
+  }
   if(!permitted)return answer({error:'auth'},401);a={role:'host',sub:'staff'}
  }
  else{if(!pubReq&&!lab)return answer({error:'origin'},403);const adm=await send('auth-budget','POST');if(!adm.ok)return wrap(adm);const sub=lab&&typeof v.testId==='string'?await hash(v.testId):await line(v.idToken,env);if(!sub)return answer({error:'auth'},401);a={role:'player',sub}}

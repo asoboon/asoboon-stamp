@@ -141,3 +141,6 @@ button.primary:disabled{background:#d4dfd8;color:#4b5d54;border-color:#cedad2;bo
 @media(prefers-reduced-motion:reduce){.customer *, .host *{animation:none!important;transition:none!important}.customer .hands button.hand-choice:active{transform:none}}
 
 .outcome-win .result-sparkles i:nth-child(2),.outcome-win .result-sparkles i:nth-child(4),.outcome-win .result-sparkles i:nth-child(6){font-size:13px;transform:rotate(23deg)}.outcome-draw .result-sparkles i{font-size:24px}.outcome-loss .result-sparkles i{font-size:19px}
+
+/* Staff login only: no customer layout or network changes. */
+#pinForm{display:grid;gap:10px;margin-top:16px}#staffPin{width:100%;box-sizing:border-box;min-height:56px;padding:12px;font:inherit;font-size:24px;letter-spacing:.25em;text-align:center;border:2px solid #9ccdc1;border-radius:14px;background:#fff;color:#183c35}#staffPin:focus{outline:3px solid #91dbcc;outline-offset:2px}#pinForm .primary{margin:0}
